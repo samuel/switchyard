@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -43,5 +44,31 @@ func TestRegistry(t *testing.T) {
 func TestNoPrompter(t *testing.T) {
 	if _, err := (NoPrompter{}).Prompt(context.Background(), Prompt{}); !errors.Is(err, ErrNoAnswer) {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestParseSite(t *testing.T) {
+	tests := []struct {
+		in   string
+		want SiteConfig
+		err  bool
+	}{
+		{in: "file://", want: SiteConfig{Scheme: "file"}},
+		{in: "mem://scratch", want: SiteConfig{Scheme: "mem", Host: "scratch"}},
+		{in: "sftp://deploy@example.com:2222", want: SiteConfig{Scheme: "sftp", Host: "example.com", User: "deploy", Port: 2222}},
+		{in: "sftp://[::1]:22", want: SiteConfig{Scheme: "sftp", Host: "::1", Port: 22}},
+		{in: "web", err: true},
+		{in: "sftp://host/path", err: true},
+		{in: "sftp://host:port", err: true},
+	}
+	for _, tt := range tests {
+		got, err := ParseSite(tt.in)
+		if (err != nil) != tt.err {
+			t.Errorf("ParseSite(%q) error = %v", tt.in, err)
+			continue
+		}
+		if err == nil && !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("ParseSite(%q) = %+v, want %+v", tt.in, got, tt.want)
+		}
 	}
 }

@@ -1,8 +1,8 @@
 # Switchyard
 
 Switchyard is a multi-backend file manager in the style of Midnight Commander and Transmit,
-with a two-panel TUI and a non-interactive CLI. It is in early development: the command line
-skeleton exists, and file system support is not built yet.
+with a two-panel TUI and a non-interactive CLI. It is in early development: the local
+backend and transfer engine exist, but the command line has no file commands yet.
 
 ## Goals
 

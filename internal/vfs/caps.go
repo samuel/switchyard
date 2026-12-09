@@ -57,7 +57,8 @@ type TrashInfo struct {
 	Restorable bool   // a restore action exists
 }
 
-// Chmoder changes permission bits.
+// Chmoder changes permission bits. Chmod, Chown, and Chtimes follow symlinks, like their
+// POSIX counterparts.
 type Chmoder interface {
 	Chmod(ctx context.Context, p string, mode fs.FileMode) error
 }

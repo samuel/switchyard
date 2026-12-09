@@ -46,9 +46,8 @@ func testCanceledContext(t *testing.T, h *harness) {
 	}
 	wantErr(t, "mkdir", h.fs.Mkdir(ctx, h.path("d")), context.Canceled)
 	wantErr(t, "remove", h.fs.Remove(ctx, h.path("f")), context.Canceled)
-	h.wantNotExist(h.path("g"))
-	h.wantNotExist(h.path("d"))
 	h.wantContent(h.path("f"), []byte("x"))
+	h.wantOnly(h.dir, "f")
 }
 
 func testCancelMidRead(t *testing.T, h *harness) {
@@ -116,7 +115,7 @@ func testCancelBeforeClose(t *testing.T, h *harness) {
 	if err := w.Abort(); err != nil {
 		t.Errorf("abort after failed close: %v", err)
 	}
-	h.wantNotExist(p)
+	h.wantOnly(h.dir)
 }
 
 func testWriterCloseAbort(t *testing.T, h *harness) {
@@ -157,7 +156,7 @@ func testWriterCloseAbort(t *testing.T, h *harness) {
 	if err := w.Abort(); err != nil {
 		t.Errorf("second abort: %v", err)
 	}
-	h.wantNotExist(p)
+	h.wantOnly(h.dir, "committed")
 }
 
 func testReaderClose(t *testing.T, h *harness) {

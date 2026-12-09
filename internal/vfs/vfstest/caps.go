@@ -293,6 +293,25 @@ func testSymlinks(t *testing.T, h *harness) {
 	_, err = vfs.StatFollow(ctx, h.fs, h.path("loop1"))
 	wantErr(t, "follow link loop", err, vfs.ErrLinkLoop)
 
+	// Attribute changes follow the link.
+	if c, ok := h.fs.(vfs.Chtimeser); ok {
+		mtime := time.Date(2011, 1, 2, 3, 4, 5, 0, time.UTC)
+		if err := c.Chtimes(ctx, abs, mtime); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.stat(target).ModTime; !got.Equal(mtime) {
+			t.Errorf("chtimes through link: target mtime %v, want %v", got, mtime)
+		}
+	}
+	if c, ok := h.fs.(vfs.Chmoder); ok {
+		if err := c.Chmod(ctx, abs, 0o604); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.stat(target).Mode.Perm(); got != 0o604 {
+			t.Errorf("chmod through link: target mode %v, want 0604", got)
+		}
+	}
+
 	// Create replaces a link instead of writing through it; Remove removes the link.
 	h.write(link, []byte("replaced"))
 	if e := h.stat(link); e.Type != vfs.TypeFile {

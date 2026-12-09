@@ -169,6 +169,22 @@ func (f *FS) update(ctx context.Context, op, p string, fn func(n *node) error) e
 	if err := f.begin(ctx, op, p); err != nil {
 		return err
 	}
+	return f.updateLocked(op, p, fn)
+}
+
+// updateTarget is update after following symlinks at p.
+func (f *FS) updateTarget(ctx context.Context, op, p string, fn func(n *node) error) error {
+	if err := f.begin(ctx, op, p); err != nil {
+		return err
+	}
+	resolved, _, err := vfs.ResolveLinks(ctx, f, p)
+	if err != nil {
+		return err
+	}
+	return f.updateLocked(op, resolved, fn)
+}
+
+func (f *FS) updateLocked(op, p string, fn func(n *node) error) error {
 	s := f.store
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -181,7 +197,7 @@ func (f *FS) update(ctx context.Context, op, p string, fn func(n *node) error) e
 
 // Chmod implements vfs.Chmoder.
 func (f *FS) Chmod(ctx context.Context, p string, mode fs.FileMode) error {
-	return f.update(ctx, "chmod", p, func(n *node) error {
+	return f.updateTarget(ctx, "chmod", p, func(n *node) error {
 		n.mode = mode.Perm()
 		return nil
 	})
@@ -189,7 +205,7 @@ func (f *FS) Chmod(ctx context.Context, p string, mode fs.FileMode) error {
 
 // Chown implements vfs.Chowner.
 func (f *FS) Chown(ctx context.Context, p, owner, group string) error {
-	return f.update(ctx, "chown", p, func(n *node) error {
+	return f.updateTarget(ctx, "chown", p, func(n *node) error {
 		if owner != "" {
 			n.owner = owner
 		}
@@ -202,7 +218,7 @@ func (f *FS) Chown(ctx context.Context, p, owner, group string) error {
 
 // Chtimes implements vfs.Chtimeser.
 func (f *FS) Chtimes(ctx context.Context, p string, mtime time.Time) error {
-	return f.update(ctx, "chtimes", p, func(n *node) error {
+	return f.updateTarget(ctx, "chtimes", p, func(n *node) error {
 		n.modTime = mtime
 		return nil
 	})

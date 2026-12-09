@@ -163,6 +163,7 @@ func testCreateErrors(t *testing.T, h *harness) {
 		t.Fatal(err)
 	}
 	h.wantContent(p, []byte("original"))
+	h.wantOnly(h.dir, "sub", "file", "aborted")
 }
 
 func testCreateModTime(t *testing.T, h *harness) {

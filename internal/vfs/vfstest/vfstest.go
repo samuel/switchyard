@@ -193,6 +193,18 @@ func (h *harness) checkEntry(e vfs.Entry) {
 	}
 }
 
+// wantOnly fails unless directory p holds exactly the named entries, so aborted writes
+// leave no temporary files behind.
+func (h *harness) wantOnly(p string, names ...string) {
+	h.t.Helper()
+	got := keys(h.list(p))
+	slices.Sort(got)
+	slices.Sort(names)
+	if !slices.Equal(got, names) {
+		h.t.Errorf("%s holds %q, want %q", p, got, names)
+	}
+}
+
 func (h *harness) wantNotExist(p string) {
 	h.t.Helper()
 	if _, err := h.fs.Stat(h.t.Context(), p); !errors.Is(err, vfs.ErrNotExist) {

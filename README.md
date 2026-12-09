@@ -1,8 +1,8 @@
 # Switchyard
 
 Switchyard is a multi-backend file manager in the style of Midnight Commander and Transmit,
-with a two-panel TUI and a non-interactive CLI. It is in early development: the local
-backend and transfer engine exist, but the command line has no file commands yet.
+with a two-panel TUI and a non-interactive CLI. It is in early development: the command
+line works with local disk; SFTP, the background daemon, and the TUI are not built yet.
 
 ## Goals
 
@@ -31,17 +31,76 @@ go install samuelks.com/switchyard/cmd/yard@latest
 ## Usage
 
 ```sh
-yard --help
-yard --version
+yard ls -l ~/Documents                  # list a directory
+yard cp -r photos backup:/2026          # copy into a configured site
+yard mv draft.txt final.txt             # rename
+yard rm old.log                         # move to the trash
+yard rm -r --permanent build            # delete for good
+yard sites add backup file:///Volumes/Backup
 ```
+
+Locations are local paths (relative to the working directory), configured sites as
+`name:/path` (or `name:path`, relative to the site's base path), or URIs such as
+`file:///Users/me`. In URIs, write `?` as `%3F` and `#` as `%23`.
+
+| Command | Does |
+|---|---|
+| `ls [-l] [-a] [-R] [location...]` | List directories; hidden entries need `-a` |
+| `stat <location>` | Show an entry's details without following links |
+| `cat <location>...` | Write files to stdout |
+| `mkdir [-p] <location>...` | Create directories |
+| `cp [-r] <source>... <destination>` | Copy; into the destination if it is a directory |
+| `mv <source>... <destination>` | Move or rename; across sites it copies, verifies, then deletes |
+| `put` / `get` | `cp` with local sources / a local destination |
+| `rm [-r] [--permanent] <location>...` | Move to the trash, or delete permanently |
+| `actions <location>` | List a site's custom actions |
+| `action <location>... <id> [--param k=v]...` | Run a custom action |
+| `sites [list\|add\|rm\|test]` | Manage configured sites |
+
+`cp`, `mv`, `put`, and `get` take `--on-conflict` (`ask`, `overwrite`, `skip`,
+`skip-same`, `newer`, `rename`, `continue`, or `fail`; the default is `fail`, or `ask` with
+`--interactive`) and `--symlinks` (`preserve`, `follow`, or `skip`). `rm` takes
+`--trash-fallback` (`ask`, `permanent`, or `fail`) for locations without a trash. Progress
+shows on stderr when it is a terminal; Ctrl-C cancels the running job.
 
 Global flags:
 
 | Flag | Default | Meaning |
 |---|---|---|
+| `--config` | `<config dir>/config.toml` | Config file |
+| `--interactive` | off | Ask questions (conflicts, confirmations) when stdin is a terminal |
+| `--json` | off | Write machine-readable JSON to stdout |
 | `--log-level` | `warn` | Log level for messages on stderr: `debug`, `info`, `warn`, or `error` |
 
-Exit codes: 0 success, 1 failure, 2 usage error.
+Without `--interactive` and a terminal, nothing is ever asked: `ask` on the command line
+is a usage error, and `ask` in the config acts as `fail`.
+
+Exit codes: 0 success, 1 failure, 2 usage error, 3 partial failure (some items failed).
+
+## Configuration
+
+`config.toml` in the config directory (see Files). Every key is optional; unknown keys are
+errors.
+
+```toml
+[delete]
+default = "trash"        # trash | permanent
+trash_fallback = "ask"   # ask | permanent | fail, where there is no trash
+
+[transfer]
+concurrency = 4
+per_site_concurrency = 2
+preserve_mtime = true
+partial_suffix = ".switchyard-partial"
+
+[sites.docs]
+type = "file"
+path = "/Users/me/Documents"
+```
+
+`yard sites add` and `yard sites rm` edit the file in place and keep its comments. Site
+secrets are read from the OS keychain (service `switchyard`, account `site:<name>`), or
+from `SWITCHYARD_SECRET_<NAME>` in the environment, which takes precedence.
 
 ## Files
 

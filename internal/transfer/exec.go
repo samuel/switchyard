@@ -561,7 +561,7 @@ func (j *job) trash(ctx context.Context, fsys vfs.FS, t *task) error {
 			return errSkip
 		}
 	}
-	return vfs.PathError("trash", t.srcPath, errors.Join(vfs.ErrNotSupported, errors.New("no trash available; delete permanently instead")))
+	return vfs.PathError("trash", t.srcPath, fmt.Errorf("no trash available: %w", vfs.ErrNotSupported))
 }
 
 // ask prompts through the runner, reusing an "apply to all" answer for the same key.

@@ -1,0 +1,61 @@
+$ yard action dl:/ dl.get --dest out
+Ready
+
+# out/data.bin: payload
+
+$ yard action dl:/ dl.get --dest out
+Ready
+! yard: download $DIR/work/out/data.bin: file already exists
+! yard: use --on-conflict to overwrite, skip, or rename existing files
+! yard: 1 item failed
+[exit 1]
+
+$ yard --json action dl:/ dl.get --dest out --on-conflict=rename
+{
+  "message": "Ready",
+  "download": {
+    "id": "1",
+    "kind": "download",
+    "state": "completed",
+    "files": 1,
+    "bytes": 7,
+    "skipped": 0,
+    "failed": 0,
+    "errors": [],
+    "duration_seconds": 0
+  }
+}
+
+$ yard action dl:/ dl.wipe
+! yard: dl.wipe is destructive: pass --yes, or --interactive to be asked
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard action dl:/ dl.wipe --yes
+Wiped
+Open: dl:/
+
+$ yard --interactive action dl:/ dl.wipe
+< "n\n"
+! Wipe
+! Run dl.wipe on dl:/?
+! [y/N] yard: canceled
+[exit 1]
+
+$ yard --interactive action dl:/ dl.wipe
+< "y\n"
+Wiped
+Open: dl:/
+! Wipe
+! Run dl.wipe on dl:/?
+! [y/N] 
+
+$ yard action dl:/ dl.login
+! yard: action dl.login: missing required param token
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard --interactive action dl:/ dl.login
+token length 6
+! Token: 
+

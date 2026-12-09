@@ -42,6 +42,10 @@ type Options struct {
 	ProgressInterval time.Duration // progress event interval; default 100ms
 	HTTPClient       *http.Client  // for downloads; default http.DefaultClient
 	Logger           *slog.Logger  // default slog.Default()
+	// Prompter answers prompts while no subscriber answers them, for a frontend in the
+	// same process. Calls are serialized. Nil means such prompts fail with
+	// registry.ErrNoAnswer.
+	Prompter registry.Prompter
 
 	hooks hooks
 }
@@ -92,6 +96,8 @@ type Runner struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	localPrompt sync.Mutex // serializes Options.Prompter calls
 
 	mu         sync.Mutex
 	work       *sync.Cond // workers wait for runnable tasks
@@ -481,9 +487,13 @@ func (p runnerPrompter) Prompt(ctx context.Context, q registry.Prompt) (registry
 
 func (r *Runner) prompt(ctx context.Context, jobID JobID, q registry.Prompt) (registry.Answer, error) {
 	r.mu.Lock()
-	if r.closed || !r.hasPrompterLocked(jobID) {
+	if r.closed {
 		r.mu.Unlock()
 		return registry.Answer{}, registry.ErrNoAnswer
+	}
+	if !r.hasPrompterLocked(jobID) {
+		r.mu.Unlock()
+		return r.promptLocal(ctx, jobID, q)
 	}
 	r.nextPrompt++
 	p := &pendingPrompt{
@@ -518,6 +528,30 @@ func (r *Runner) prompt(ctx context.Context, jobID JobID, q registry.Prompt) (re
 		j.updateStateLocked()
 	}
 	r.broadcastLocked(jobID, Event{PromptClosed: p.req.ID})
+	r.mu.Unlock()
+	return ans, err
+}
+
+// promptLocal asks Options.Prompter.
+func (r *Runner) promptLocal(ctx context.Context, jobID JobID, q registry.Prompt) (registry.Answer, error) {
+	if r.opts.Prompter == nil {
+		return registry.Answer{}, registry.ErrNoAnswer
+	}
+	r.mu.Lock()
+	j := r.byID[jobID]
+	if j != nil {
+		j.prompting++
+		j.updateStateLocked()
+	}
+	r.mu.Unlock()
+	r.localPrompt.Lock()
+	ans, err := r.opts.Prompter.Prompt(ctx, q)
+	r.localPrompt.Unlock()
+	r.mu.Lock()
+	if j != nil {
+		j.prompting--
+		j.updateStateLocked()
+	}
 	r.mu.Unlock()
 	return ans, err
 }

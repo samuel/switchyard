@@ -1,3 +1,3 @@
-// Package secret stores and looks up secrets in the OS keychain, with an environment
-// fallback for headless use.
+// Package secret holds sensitive values (Value), names stored secrets (Ref), and looks
+// them up in the OS keychain with an environment fallback for headless use.
 package secret

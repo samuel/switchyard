@@ -1,0 +1,113 @@
+$ yard ls
+dir
+top.txt
+
+$ yard ls dir
+a.txt
+sub
+
+$ yard ls -a dir
+.hidden
+a.txt
+sub
+
+$ yard ls -R dir
+a.txt
+sub
+sub/b.txt
+
+$ yard ls top.txt dir missing
+top.txt
+
+dir:
+a.txt
+sub
+! yard: lstat $DIR/work/missing: no such file or directory
+! yard: some locations could not be listed
+[exit 1]
+
+$ yard ls -l m:/d
+-rw-r--r--  -  -  1  2026-03-14 15:09  bad\x0aname
+drwxr-xr-x  -  -  -  2026-03-14 15:09  empty
+-rw-r--r--  -  -  5  2026-03-14 15:09  f.txt
+
+$ yard ls -lR m:/
+drwxr-xr-x  -  -  -  2026-03-14 15:09  d
+-rw-r--r--  -  -  1  2026-03-14 15:09  d/bad\x0aname
+drwxr-xr-x  -  -  -  2026-03-14 15:09  d/empty
+-rw-r--r--  -  -  5  2026-03-14 15:09  d/f.txt
+
+$ yard --json ls m:/d
+[
+  {
+    "name": "bad\nname",
+    "path": "/d/bad\nname",
+    "type": "file",
+    "size": 1,
+    "mode": "0644",
+    "mod_time": "2026-03-14T15:09:26Z",
+    "id": "5"
+  },
+  {
+    "name": "empty",
+    "path": "/d/empty",
+    "type": "dir",
+    "mode": "0755",
+    "mod_time": "2026-03-14T15:09:26Z",
+    "id": "4"
+  },
+  {
+    "name": "f.txt",
+    "path": "/d/f.txt",
+    "type": "file",
+    "size": 5,
+    "mode": "0644",
+    "mod_time": "2026-03-14T15:09:26Z",
+    "id": "3"
+  }
+]
+
+$ yard stat m:/d/f.txt
+Location:  m:/d/f.txt
+Type:      file
+Size:      5
+Mode:      -rw-r--r-- (0644)
+Owner:     -
+Group:     -
+Modified:  2026-03-14 15:09
+ID:        3
+
+$ yard --json stat m:/d
+{
+  "name": "d",
+  "path": "/d",
+  "type": "dir",
+  "mode": "0755",
+  "mod_time": "2026-03-14T15:09:26Z",
+  "id": "2"
+}
+
+$ yard cat dir/a.txt m:/d/f.txt
+alphahello
+$ yard cat dir
+! yard: open $DIR/work/dir: is a directory
+[exit 1]
+
+$ yard mkdir dir
+! yard: mkdir $DIR/work/dir: file exists
+[exit 1]
+
+$ yard mkdir -p dir new/a/b m:/x/y
+
+$ yard mkdir top.txt/sub
+! yard: mkdir $DIR/work/top.txt/sub: not a directory
+[exit 1]
+
+$ yard ls -R new m:/x
+new:
+a
+a/b
+
+m:/x:
+y
+

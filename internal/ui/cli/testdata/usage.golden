@@ -1,0 +1,55 @@
+$ yard --bogus
+! yard: unknown flag: --bogus
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard nosuch
+! yard: unknown command "nosuch"
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard --log-level=loud ls
+! yard: invalid log level "loud" (want debug, info, warn, or error)
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard stat
+! yard: expected 1 argument(s), got 0
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard cp a
+! yard: expected at least 2 argument(s), got 1
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard cp --on-conflict=sometimes a b
+! yard: --on-conflict: unknown conflict policy "sometimes" (want one of [fail ask overwrite skip skip-same newer rename continue])
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard cp --on-conflict=ask a b
+! yard: --on-conflict=ask needs --interactive and a terminal on stdin
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard cp --symlinks=sideways a b
+! yard: --symlinks: want preserve, follow, or skip, got "sideways"
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard rm --trash-fallback=ask a
+! yard: --trash-fallback=ask needs --interactive and a terminal on stdin
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard rm --trash-fallback=never a
+! yard: --trash-fallback: unknown trash fallback "never" (want one of [ask permanent fail])
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard ls sftp://host/x?y
+! yard: invalid location "sftp://host/x?y": write '?' as %3F and '#' as %23 in paths
+! Run 'yard --help' for usage.
+[exit 2]
+

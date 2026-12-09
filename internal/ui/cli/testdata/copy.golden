@@ -1,0 +1,86 @@
+$ yard cp one.txt copy.txt
+
+$ yard cp src dst
+! yard: $DIR/work/src is a directory (use -r to copy it)
+[exit 1]
+
+$ yard cp -r src dst
+
+$ yard ls -R dst
+src
+src/a.txt
+src/sub
+src/sub/b.txt
+
+$ yard cp -r src dst
+! yard: copy $DIR/work/dst/src/a.txt: file already exists
+! yard: copy $DIR/work/dst/src/sub/b.txt: file already exists
+! yard: use --on-conflict to overwrite, skip, or rename existing files
+! yard: 2 items failed
+[exit 1]
+
+$ yard cp -r --on-conflict=skip src dst
+
+$ yard cp --on-conflict=rename one.txt copy.txt
+
+$ yard cp --on-conflict=overwrite two.txt copy.txt
+
+$ yard cat copy.txt "copy (1).txt"
+twoone
+$ yard cp one.txt two.txt copy.txt
+! yard: $DIR/work/copy.txt is not a directory
+[exit 1]
+
+$ yard cp one.txt two.txt nodir
+! yard: destination directory $DIR/work/nodir does not exist
+[exit 1]
+
+$ yard cp one.txt nodir/
+! yard: destination directory $DIR/work/nodir does not exist
+[exit 1]
+
+$ yard --json cp -r src m:/
+{
+  "id": "1",
+  "kind": "copy",
+  "state": "completed",
+  "files": 2,
+  "bytes": 9,
+  "skipped": 0,
+  "failed": 0,
+  "errors": [],
+  "duration_seconds": 0
+}
+
+$ yard ls -R m:/
+src
+src/a.txt
+src/sub
+src/sub/b.txt
+
+$ yard put m:/src/a.txt m:/x
+! yard: put: source m:/src/a.txt is not a local path
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard get one.txt m:/
+! yard: get: destination m:/ is not a local path
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard get -r m:/src fetched
+
+$ yard put one.txt m:/src
+
+$ yard ls -R fetched m:/src
+fetched:
+a.txt
+sub
+sub/b.txt
+
+m:/src:
+a.txt
+one.txt
+sub
+sub/b.txt
+

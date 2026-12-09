@@ -1,0 +1,86 @@
+$ yard sites
+! No sites configured; add one with 'yard sites add'.
+
+$ yard sites add docs file://$DIR/work/docs
+! Added site docs to $DIR/config/config.toml
+
+$ yard sites add docs file:///
+! yard: site "docs" already exists
+[exit 1]
+
+$ yard sites add a:b file:///
+! yard: invalid site name "a:b": must be non-empty, not start with '.', and contain no ':', '/', '\', or surrounding spaces
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard sites add web sftp://deploy@example.com/var/www
+! yard: unknown site type "sftp" (known: file, mem, notrash)
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard sites add web example.com
+! yard: invalid site URI "example.com": want scheme://[user@]host[:port][/path]
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard sites add scratch mem://box --opt x=1
+! Added site scratch to $DIR/config/config.toml
+
+$ yard sites list
+NAME     TYPE  LOCATION
+docs     file  file://$DIR/work/docs
+scratch  mem   mem://box
+
+$ yard --json sites
+[
+  {
+    "name": "docs",
+    "type": "file",
+    "path": "$DIR/work/docs"
+  },
+  {
+    "name": "scratch",
+    "type": "mem",
+    "host": "box",
+    "options": {
+      "x": "1"
+    }
+  }
+]
+
+$ yard ls docs:
+readme
+sub
+
+$ yard ls docs:sub
+x
+
+$ yard sites test docs
+docs: ok
+
+$ yard sites test nope
+! yard: site "nope" does not exist
+[exit 1]
+
+$ yard sites rm docs
+! Removed site docs
+
+$ yard sites rm docs
+! yard: site "docs" does not exist
+[exit 1]
+
+# config.toml:
+# My settings
+[delete]
+default = "trash"
+
+[sites.scratch]
+type = "mem"
+host = "box"
+options = { x = "1" }
+
+
+$ yard ls
+! yard: $DIR/config/config.toml: sites.bad: type is required
+[exit 1]
+

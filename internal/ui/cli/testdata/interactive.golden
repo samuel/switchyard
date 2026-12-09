@@ -1,0 +1,53 @@
+$ yard --interactive cp src/a src/b src/c dst
+< "skip\noverwrite all\n"
+! Destination exists
+! $DIR/work/dst/a already exists (5 bytes, modified 2026-03-14 15:09:26).
+! Source: $DIR/work/src/a (5 bytes, modified 2026-03-14 15:09:26).
+!   1) overwrite
+!   2) skip
+!   3) rename
+! Choice (number or name; add ' all' to apply to the rest) [skip]: Destination exists
+! $DIR/work/dst/b already exists (5 bytes, modified 2026-03-14 15:09:26).
+! Source: $DIR/work/src/b (5 bytes, modified 2026-03-14 15:09:26).
+!   1) overwrite
+!   2) skip
+!   3) rename
+! Choice (number or name; add ' all' to apply to the rest) [skip]: 
+
+$ yard cat dst/a dst/b dst/c
+old anew bnew c
+$ yard --interactive cp src/a dst
+< "bogus\n2\n"
+! Destination exists
+! $DIR/work/dst/a already exists (5 bytes, modified 2026-03-14 15:09:26).
+! Source: $DIR/work/src/a (5 bytes, modified 2026-03-14 15:09:26).
+!   1) overwrite
+!   2) skip
+!   3) rename
+! Choice (number or name; add ' all' to apply to the rest) [skip]: Please answer with one of the listed choices.
+!   1) overwrite
+!   2) skip
+!   3) rename
+! Choice (number or name; add ' all' to apply to the rest) [skip]: 
+
+$ yard --interactive rm notrash:/x
+< "y\n"
+! Can't move to trash
+! /x can't be moved to the trash. Delete it permanently?
+! [y/N, or yes-all/no-all] 
+
+$ yard --interactive rm notrash:/y
+< "\n"
+! Can't move to trash
+! /y can't be moved to the trash. Delete it permanently?
+! [y/N, or yes-all/no-all] 
+
+$ yard ls m:/
+y
+
+$ yard --interactive cp src/a dst
+! yard: copy $DIR/work/dst/a: file already exists
+! yard: use --on-conflict to overwrite, skip, or rename existing files
+! yard: 1 item failed
+[exit 1]
+

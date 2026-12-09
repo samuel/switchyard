@@ -1,0 +1,22 @@
+$ yard mv a.txt renamed.txt
+
+$ yard mv dir m:/
+
+$ yard ls -R . m:/
+.:
+renamed.txt
+
+m:/:
+dir
+dir/b.txt
+
+$ yard mv m:/dir back
+
+$ yard ls -R . m:/
+.:
+back
+back/b.txt
+renamed.txt
+
+m:/:
+

@@ -1,0 +1,94 @@
+$ yard --help
+yard is a multi-backend file manager.
+
+Usage:
+  yard [flags]
+  yard [command]
+
+File commands:
+  action      Run a site's custom action
+  actions     List a site's custom actions
+  cat         Write files to stdout
+  cp          Copy files and directories
+  get         Copy files from a location to local disk
+  ls          List directories
+  mkdir       Create directories
+  mv          Move or rename files and directories
+  put         Copy local files to a location
+  rm          Move entries to the trash, or delete them
+  stat        Show an entry's details
+
+Configuration:
+  sites       Manage configured sites
+
+Additional Commands:
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command
+
+Flags:
+      --config string      config file (default <config dir>/config.toml)
+  -h, --help               help for yard
+      --interactive        ask questions on the terminal when stdin is one
+      --json               write machine-readable JSON to stdout
+      --log-level string   log level: debug, info, warn, or error (default "warn")
+  -v, --version            version for yard
+
+Use "yard [command] --help" for more information about a command.
+
+$ yard cp --help
+Copy sources to a destination. When the destination is an existing directory the
+sources are copied into it; otherwise the single source is copied to that name.
+
+Usage:
+  yard cp [flags] <source>... <destination>
+
+Flags:
+  -h, --help                 help for cp
+      --on-conflict string   when the destination exists: ask, overwrite, skip, skip-same, newer, rename, continue, or fail
+                             (default ask with --interactive, otherwise fail)
+  -r, --recursive            copy directories and their contents
+      --symlinks string      symbolic links: preserve, follow, or skip (default preserve where the destination supports links)
+
+Global Flags:
+      --config string      config file (default <config dir>/config.toml)
+      --interactive        ask questions on the terminal when stdin is one
+      --json               write machine-readable JSON to stdout
+      --log-level string   log level: debug, info, warn, or error (default "warn")
+
+$ yard 
+yard is a multi-backend file manager.
+
+Usage:
+  yard [flags]
+  yard [command]
+
+File commands:
+  action      Run a site's custom action
+  actions     List a site's custom actions
+  cat         Write files to stdout
+  cp          Copy files and directories
+  get         Copy files from a location to local disk
+  ls          List directories
+  mkdir       Create directories
+  mv          Move or rename files and directories
+  put         Copy local files to a location
+  rm          Move entries to the trash, or delete them
+  stat        Show an entry's details
+
+Configuration:
+  sites       Manage configured sites
+
+Additional Commands:
+  completion  Generate the autocompletion script for the specified shell
+  help        Help about any command
+
+Flags:
+      --config string      config file (default <config dir>/config.toml)
+  -h, --help               help for yard
+      --interactive        ask questions on the terminal when stdin is one
+      --json               write machine-readable JSON to stdout
+      --log-level string   log level: debug, info, warn, or error (default "warn")
+  -v, --version            version for yard
+
+Use "yard [command] --help" for more information about a command.
+

@@ -155,6 +155,40 @@ func TestConflictAskWithoutPrompter(t *testing.T) {
 	wantTree(t, e.dst, "/d", "f=old")
 }
 
+// funcPrompter answers prompts with a function.
+type funcPrompter func(registry.Prompt) registry.Answer
+
+func (f funcPrompter) Prompt(_ context.Context, q registry.Prompt) (registry.Answer, error) {
+	return f(q), nil
+}
+
+func TestConflictAskLocalPrompter(t *testing.T) {
+	e := newEnv(t)
+	mkdirs(t, e.src, "/s")
+	mkdirs(t, e.dst, "/d")
+	for _, n := range []string{"a", "b", "c"} {
+		writeFile(t, e.src, "/s/"+n, "new")
+		writeFile(t, e.dst, "/d/"+n, "old")
+	}
+	var mu sync.Mutex
+	asked := 0
+	e.opts.Prompter = funcPrompter(func(q registry.Prompt) registry.Answer {
+		mu.Lock()
+		defer mu.Unlock()
+		asked++
+		if q.Key != "transfer.conflict" {
+			t.Errorf("prompt key %q", q.Key)
+		}
+		return registry.Answer{Choice: ConflictOverwrite.String(), ApplyToAll: true}
+	})
+	st := e.run(Spec{Kind: KindCopy, Sources: []vfs.Location{loc(srcSite, "/s")}, Dest: loc(dstSite, "/"), DestName: "d", Conflict: ConflictAsk})
+	wantState(t, st, StateCompleted)
+	wantTree(t, e.dst, "/d", "a=new", "b=new", "c=new")
+	if asked != 1 {
+		t.Errorf("asked %d times; apply to all should stop further prompts", asked)
+	}
+}
+
 // recordOps records the operations a mem backend sees.
 func recordOps(fsys *mem.FS) func() []string {
 	var mu sync.Mutex

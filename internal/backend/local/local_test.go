@@ -21,16 +21,21 @@ func tempDir(t *testing.T) string {
 func TestConformance(t *testing.T) {
 	vfstest.Run(t, vfstest.Options{
 		New: func(t *testing.T) (vfs.FS, string) {
-			fsys := New()
+			dir := t.TempDir()
+			fsys := New(Options{TrashDir: filepath.Join(dir, "trash")})
 			t.Cleanup(func() { fsys.Close() })
-			return fsys, tempDir(t)
+			root := filepath.Join(dir, "root")
+			if err := os.Mkdir(root, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			return fsys, vfs.LocalPath(root)
 		},
 		NoInvalidUTF8: runtime.GOOS == "darwin", // APFS rejects such names
 	})
 }
 
 func TestInfo(t *testing.T) {
-	info := New().Info()
+	info := New(Options{}).Info()
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skip(err)
@@ -42,7 +47,7 @@ func TestInfo(t *testing.T) {
 
 func TestCreateKeepsMode(t *testing.T) {
 	ctx := t.Context()
-	fsys := New()
+	fsys := New(Options{})
 	p := vfs.Join(tempDir(t), "script")
 	if err := os.WriteFile(osPath(p), []byte("old"), 0o750); err != nil {
 		t.Fatal(err)
@@ -72,7 +77,7 @@ func TestCreateKeepsMode(t *testing.T) {
 
 func TestTempFileHidden(t *testing.T) {
 	ctx := t.Context()
-	fsys := New()
+	fsys := New(Options{})
 	dir := tempDir(t)
 	w, err := fsys.Create(ctx, vfs.Join(dir, "f"), vfs.CreateOptions{})
 	if err != nil {
@@ -111,7 +116,7 @@ func TestRenameNoReplace(t *testing.T) {
 }
 
 func TestRemoveAllRefusesRoot(t *testing.T) {
-	if err := New().RemoveAll(t.Context(), "/"); !errors.Is(err, vfs.ErrInvalid) {
+	if err := New(Options{}).RemoveAll(t.Context(), "/"); !errors.Is(err, vfs.ErrInvalid) {
 		t.Errorf("RemoveAll(/) = %v", err)
 	}
 }

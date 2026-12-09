@@ -15,7 +15,7 @@ import (
 
 func TestEntryDetails(t *testing.T) {
 	ctx := t.Context()
-	fsys := New()
+	fsys := New(Options{})
 	dir := tempDir(t)
 	p := vfs.Join(dir, "f")
 	if err := os.WriteFile(osPath(p), []byte("x"), 0o600); err != nil {
@@ -52,7 +52,7 @@ func TestOpenFIFO(t *testing.T) {
 	if err := syscall.Mkfifo(osPath(p), 0o600); err != nil {
 		t.Skip(err)
 	}
-	fsys := New()
+	fsys := New(Options{})
 	done := make(chan error, 1)
 	go func() {
 		_, err := fsys.Open(t.Context(), p, vfs.OpenOptions{})

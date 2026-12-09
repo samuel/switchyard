@@ -25,19 +25,34 @@ import (
 
 const listBatch = 256
 
+// Options configures the local backend.
+type Options struct {
+	// TrashDir, when set, is used as the home trash in the freedesktop.org layout instead
+	// of the platform's trash. Entries on other volumes still go to that volume's trash.
+	TrashDir string
+}
+
 // FS is the local disk. It is safe for concurrent use.
 type FS struct {
 	home   string
+	trash  trasher // nil where trashing isn't supported
 	closed atomic.Bool
 }
 
+// trasher is a platform trash implementation working on OS paths.
+type trasher interface {
+	canTrash(osp string) (bool, error)
+	// trash moves osp to the trash and returns its path there.
+	trash(osp string) (string, error)
+}
+
 // New returns the local disk backend.
-func New() *FS {
+func New(opts Options) *FS {
 	home := "/"
 	if h, err := os.UserHomeDir(); err == nil {
 		home = vfs.LocalPath(h)
 	}
-	return &FS{home: home}
+	return &FS{home: home, trash: newTrash(opts)}
 }
 
 // Info implements vfs.FS. Case and normalization sensitivity follow the platform default

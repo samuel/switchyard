@@ -38,3 +38,7 @@ func lookupGID(group string) (int, error) {
 func renameNoReplace(from, to string) error {
 	return renameCheckFirst(from, to)
 }
+
+func newTrash(Options) trasher {
+	return nil
+}

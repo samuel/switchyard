@@ -9,5 +9,5 @@ import (
 
 // Factory is the registry factory for the "file" scheme.
 func Factory(_ context.Context, _ registry.SiteConfig, _ registry.Prompter) (vfs.FS, error) {
-	return New(), nil
+	return New(Options{}), nil
 }

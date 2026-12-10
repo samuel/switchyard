@@ -314,6 +314,18 @@ func (f fsService) Readlink(ctx context.Context, req *pb.ReadlinkRequest) (*pb.R
 	return &pb.ReadlinkResponse{Target: target}, nil
 }
 
+func (f fsService) Usage(ctx context.Context, req *pb.UsageRequest) (*pb.UsageResponse, error) {
+	u, err := capability[vfs.Usager](ctx, f, req.GetSite(), "usage", req.GetPath())
+	if err != nil {
+		return nil, err
+	}
+	got, err := u.Usage(ctx, req.GetPath())
+	if err != nil {
+		return nil, pb.ToStatus(err)
+	}
+	return &pb.UsageResponse{Total: got.Total, Free: got.Free, Avail: got.Avail}, nil
+}
+
 func (f fsService) Hash(ctx context.Context, req *pb.HashRequest) (*pb.HashResponse, error) {
 	h, err := capability[vfs.Hasher](ctx, f, req.GetSite(), "hash", req.GetPath())
 	if err != nil {

@@ -45,6 +45,7 @@ var (
 	_ vfs.Symlinker   = (*FS)(nil)
 	_ vfs.Readlinker  = (*FS)(nil)
 	_ vfs.Hasher      = (*FS)(nil)
+	_ vfs.Usager      = (*FS)(nil)
 	_ action.Actioner = (*FS)(nil)
 )
 
@@ -383,6 +384,18 @@ func (f *FS) Readlink(ctx context.Context, p string) (string, error) {
 		return "", pb.FromStatus(err)
 	}
 	return resp.GetTarget(), nil
+}
+
+// Usage implements vfs.Usager.
+func (f *FS) Usage(ctx context.Context, p string) (vfs.Usage, error) {
+	if err := f.begin(ctx, "usage", p); err != nil {
+		return vfs.Usage{}, err
+	}
+	resp, err := f.c.Usage(ctx, &pb.UsageRequest{Site: f.site, Path: p})
+	if err != nil {
+		return vfs.Usage{}, pb.FromStatus(err)
+	}
+	return vfs.Usage{Total: resp.GetTotal(), Free: resp.GetFree(), Avail: resp.GetAvail()}, nil
 }
 
 // HashAlgos implements vfs.Hasher.

@@ -4,7 +4,7 @@ package pb
 // only when the wire protocol breaks; the minor when it gains something.
 const (
 	ProtocolMajor = 1
-	ProtocolMinor = 1
+	ProtocolMinor = 2
 )
 
 // Feature flags this build offers, so a newer client can avoid what an older daemon of

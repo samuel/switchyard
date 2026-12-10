@@ -1,0 +1,546 @@
+$ yard keys --context viewer
+CONTEXT  KEYS    COMMAND          DOES
+viewer   Alt-0   viewer.close     Close viewer
+viewer   Alt-2   viewer.wrap      Toggle wrapping
+viewer   Alt-3   viewer.close     Close viewer
+viewer   Alt-4   viewer.hex       Toggle hex
+viewer   Down    nav.down         Cursor down
+viewer   End     nav.end          Last entry
+viewer   Esc     viewer.close     Close viewer
+viewer   Esc 0   viewer.close     Close viewer
+viewer   Esc 2   viewer.wrap      Toggle wrapping
+viewer   Esc 3   viewer.close     Close viewer
+viewer   Esc 4   viewer.hex       Toggle hex
+viewer   F10     viewer.close     Close viewer
+viewer   F2      viewer.wrap      Toggle wrapping
+viewer   F3      viewer.close     Close viewer
+viewer   F4      viewer.hex       Toggle hex
+viewer   h       viewer.hex       Toggle hex
+viewer   Home    nav.home         First entry
+viewer   PgDn    nav.pgdown       Page down
+viewer   PgUp    nav.pgup         Page up
+viewer   q       viewer.close     Close viewer
+viewer   Up      nav.up           Cursor up
+viewer   w       viewer.wrap      Toggle wrapping
+global   :       app.palette      Command palette
+global   Alt-1   app.help         Help: key bindings
+global   Alt-9   app.palette      Command palette
+global   Alt-H   app.help         Help: key bindings
+global   Alt-J   app.queue        Transfer queue
+global   Alt-O   app.connections  Connections
+global   Alt-Q   app.quit         Quit
+global   Ctrl-P  app.palette      Command palette
+global   Esc 1   app.help         Help: key bindings
+global   Esc 9   app.palette      Command palette
+global   F1      app.help         Help: key bindings
+global   F9      app.palette      Command palette
+
+$ yard keys --context viewer
+CONTEXT  KEYS    COMMAND          DOES
+viewer   Alt-0   viewer.close     Close viewer
+viewer   Alt-2   viewer.wrap      Toggle wrapping
+viewer   Alt-3   viewer.close     Close viewer
+viewer   Alt-4   viewer.hex       Toggle hex
+viewer   Down    nav.down         Cursor down
+viewer   End     nav.end          Last entry
+viewer   Esc     viewer.close     Close viewer
+viewer   Esc 0   viewer.close     Close viewer
+viewer   Esc 2   viewer.wrap      Toggle wrapping
+viewer   Esc 3   viewer.close     Close viewer
+viewer   Esc 4   viewer.hex       Toggle hex
+viewer   F10     viewer.close     Close viewer
+viewer   F2      viewer.wrap      Toggle wrapping
+viewer   F3      viewer.close     Close viewer
+viewer   F4      viewer.hex       Toggle hex
+viewer   h       viewer.hex       Toggle hex
+viewer   Home    nav.home         First entry
+viewer   PgDn    nav.pgdown       Page down
+viewer   PgUp    nav.pgup         Page up
+viewer   Up      nav.up           Cursor up
+viewer   w       viewer.wrap      Toggle wrapping
+viewer   x       viewer.close     Close viewer
+global   :       app.palette      Command palette
+global   Alt-1   app.help         Help: key bindings
+global   Alt-9   app.palette      Command palette
+global   Alt-H   app.help         Help: key bindings
+global   Alt-J   app.queue        Transfer queue
+global   Alt-O   app.connections  Connections
+global   Alt-Q   app.quit         Quit
+global   Ctrl-P  app.palette      Command palette
+global   Esc 1   app.help         Help: key bindings
+global   Esc 9   app.palette      Command palette
+global   F1      app.help         Help: key bindings
+global   F9      app.palette      Command palette
+
+$ yard --json keys --context panel
+{
+  "bindings": [
+    {
+      "context": "panel",
+      "keys": "*",
+      "command": "panel.invert",
+      "label": "Invert selection"
+    },
+    {
+      "context": "panel",
+      "keys": "+",
+      "command": "panel.select_pattern",
+      "label": "Select by pattern"
+    },
+    {
+      "context": "panel",
+      "keys": "-",
+      "command": "panel.unselect_pattern",
+      "label": "Unselect by pattern"
+    },
+    {
+      "context": "panel",
+      "keys": "/",
+      "command": "panel.filter",
+      "label": "Filter"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+.",
+      "command": "panel.hidden",
+      "label": "Show or hide hidden files"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+2",
+      "command": "panel.actions",
+      "label": "Actions"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+3",
+      "command": "panel.view",
+      "label": "View"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+4",
+      "command": "panel.edit",
+      "label": "Edit"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+5",
+      "command": "panel.copy",
+      "label": "Copy"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+6",
+      "command": "panel.move",
+      "label": "Move"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+7",
+      "command": "panel.mkdir",
+      "label": "Make directory"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+8",
+      "command": "panel.delete",
+      "label": "Delete"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+a",
+      "command": "panel.actions",
+      "label": "Actions"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+b",
+      "command": "panel.bookmarks",
+      "label": "Bookmarks and recent locations"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+c",
+      "command": "panel.copy",
+      "label": "Copy"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+d",
+      "command": "panel.delete_permanent",
+      "label": "Delete permanently"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+e",
+      "command": "panel.edit",
+      "label": "Edit"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+i",
+      "command": "panel.same",
+      "label": "Show this directory in the other panel"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+l",
+      "command": "panel.goto",
+      "label": "Go to location"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+left",
+      "command": "nav.back",
+      "label": "Back"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+m",
+      "command": "panel.move",
+      "label": "Move"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+n",
+      "command": "panel.mkdir",
+      "label": "Make directory"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+r",
+      "command": "panel.rename",
+      "label": "Rename"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+right",
+      "command": "nav.forward",
+      "label": "Forward"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+s",
+      "command": "panel.sort_next",
+      "label": "Sort by the next column"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+shift+s",
+      "command": "panel.sort_reverse",
+      "label": "Reverse sort order"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+v",
+      "command": "panel.view",
+      "label": "View"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+x",
+      "command": "panel.delete",
+      "label": "Delete"
+    },
+    {
+      "context": "panel",
+      "keys": "alt+y",
+      "command": "panel.sync",
+      "label": "Sync to the other panel"
+    },
+    {
+      "context": "panel",
+      "keys": "backspace",
+      "command": "nav.parent",
+      "label": "Parent directory"
+    },
+    {
+      "context": "panel",
+      "keys": "ctrl+\\",
+      "command": "panel.bookmarks",
+      "label": "Bookmarks and recent locations"
+    },
+    {
+      "context": "panel",
+      "keys": "ctrl+k",
+      "command": "panel.mkdir",
+      "label": "Make directory"
+    },
+    {
+      "context": "panel",
+      "keys": "ctrl+l",
+      "command": "panel.goto",
+      "label": "Go to location"
+    },
+    {
+      "context": "panel",
+      "keys": "ctrl+o",
+      "command": "panel.shell",
+      "label": "Shell in this directory"
+    },
+    {
+      "context": "panel",
+      "keys": "ctrl+r",
+      "command": "panel.refresh",
+      "label": "Refresh"
+    },
+    {
+      "context": "panel",
+      "keys": "delete",
+      "command": "panel.delete",
+      "label": "Delete"
+    },
+    {
+      "context": "panel",
+      "keys": "down",
+      "command": "nav.down",
+      "label": "Cursor down"
+    },
+    {
+      "context": "panel",
+      "keys": "end",
+      "command": "nav.end",
+      "label": "Last entry"
+    },
+    {
+      "context": "panel",
+      "keys": "enter",
+      "command": "nav.open",
+      "label": "Open"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 2",
+      "command": "panel.actions",
+      "label": "Actions"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 3",
+      "command": "panel.view",
+      "label": "View"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 4",
+      "command": "panel.edit",
+      "label": "Edit"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 5",
+      "command": "panel.copy",
+      "label": "Copy"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 6",
+      "command": "panel.move",
+      "label": "Move"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 7",
+      "command": "panel.mkdir",
+      "label": "Make directory"
+    },
+    {
+      "context": "panel",
+      "keys": "esc 8",
+      "command": "panel.delete",
+      "label": "Delete"
+    },
+    {
+      "context": "panel",
+      "keys": "f2",
+      "command": "panel.actions",
+      "label": "Actions"
+    },
+    {
+      "context": "panel",
+      "keys": "f3",
+      "command": "panel.view",
+      "label": "View"
+    },
+    {
+      "context": "panel",
+      "keys": "f4",
+      "command": "panel.edit",
+      "label": "Edit"
+    },
+    {
+      "context": "panel",
+      "keys": "f5",
+      "command": "action:mem.fill"
+    },
+    {
+      "context": "panel",
+      "keys": "f6",
+      "command": "panel.move",
+      "label": "Move"
+    },
+    {
+      "context": "panel",
+      "keys": "f7",
+      "command": "panel.mkdir",
+      "label": "Make directory"
+    },
+    {
+      "context": "panel",
+      "keys": "f8",
+      "command": "panel.delete",
+      "label": "Delete"
+    },
+    {
+      "context": "panel",
+      "keys": "home",
+      "command": "nav.home",
+      "label": "First entry"
+    },
+    {
+      "context": "panel",
+      "keys": "insert",
+      "command": "panel.select",
+      "label": "Toggle selection"
+    },
+    {
+      "context": "panel",
+      "keys": "pgdown",
+      "command": "nav.pgdown",
+      "label": "Page down"
+    },
+    {
+      "context": "panel",
+      "keys": "pgup",
+      "command": "nav.pgup",
+      "label": "Page up"
+    },
+    {
+      "context": "panel",
+      "keys": "shift+f6",
+      "command": "panel.rename",
+      "label": "Rename"
+    },
+    {
+      "context": "panel",
+      "keys": "shift+f8",
+      "command": "panel.delete_permanent",
+      "label": "Delete permanently"
+    },
+    {
+      "context": "panel",
+      "keys": "space",
+      "command": "panel.select",
+      "label": "Toggle selection"
+    },
+    {
+      "context": "panel",
+      "keys": "tab",
+      "command": "panel.switch",
+      "label": "Switch panel"
+    },
+    {
+      "context": "panel",
+      "keys": "up",
+      "command": "nav.up",
+      "label": "Cursor up"
+    },
+    {
+      "context": "global",
+      "keys": ":",
+      "command": "app.palette",
+      "label": "Command palette"
+    },
+    {
+      "context": "global",
+      "keys": "alt+0",
+      "command": "app.quit",
+      "label": "Quit"
+    },
+    {
+      "context": "global",
+      "keys": "alt+1",
+      "command": "app.help",
+      "label": "Help: key bindings"
+    },
+    {
+      "context": "global",
+      "keys": "alt+9",
+      "command": "app.palette",
+      "label": "Command palette"
+    },
+    {
+      "context": "global",
+      "keys": "alt+h",
+      "command": "app.help",
+      "label": "Help: key bindings"
+    },
+    {
+      "context": "global",
+      "keys": "alt+j",
+      "command": "app.queue",
+      "label": "Transfer queue"
+    },
+    {
+      "context": "global",
+      "keys": "alt+o",
+      "command": "app.connections",
+      "label": "Connections"
+    },
+    {
+      "context": "global",
+      "keys": "alt+q",
+      "command": "app.quit",
+      "label": "Quit"
+    },
+    {
+      "context": "global",
+      "keys": "ctrl+p",
+      "command": "app.palette",
+      "label": "Command palette"
+    },
+    {
+      "context": "global",
+      "keys": "esc 0",
+      "command": "app.quit",
+      "label": "Quit"
+    },
+    {
+      "context": "global",
+      "keys": "esc 1",
+      "command": "app.help",
+      "label": "Help: key bindings"
+    },
+    {
+      "context": "global",
+      "keys": "esc 9",
+      "command": "app.palette",
+      "label": "Command palette"
+    },
+    {
+      "context": "global",
+      "keys": "f1",
+      "command": "app.help",
+      "label": "Help: key bindings"
+    },
+    {
+      "context": "global",
+      "keys": "f10",
+      "command": "app.quit",
+      "label": "Quit"
+    },
+    {
+      "context": "global",
+      "keys": "f9",
+      "command": "app.palette",
+      "label": "Command palette"
+    }
+  ],
+  "conflicts": []
+}
+
+$ yard keys
+! yard: $DIR/config/keymap.toml: panel "f5": unknown command "no.such"
+[exit 1]
+

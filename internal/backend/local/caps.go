@@ -21,6 +21,7 @@ var (
 	_ vfs.Chtimeser   = (*FS)(nil)
 	_ vfs.Symlinker   = (*FS)(nil)
 	_ vfs.Readlinker  = (*FS)(nil)
+	_ vfs.Usager      = (*FS)(nil)
 )
 
 // Rename implements vfs.Renamer. Moving across file systems fails with ErrNotSupported.
@@ -112,6 +113,14 @@ func (f *FS) Symlink(ctx context.Context, target, link string) error {
 		return vfs.PathError("symlink", link, vfs.ErrInvalid)
 	}
 	return mapErr(os.Symlink(filepath.FromSlash(target), osPath(link)))
+}
+
+// Usage implements vfs.Usager.
+func (f *FS) Usage(ctx context.Context, p string) (vfs.Usage, error) {
+	if err := f.begin(ctx, "usage", p); err != nil {
+		return vfs.Usage{}, err
+	}
+	return usage(p)
 }
 
 // Readlink implements vfs.Readlinker.

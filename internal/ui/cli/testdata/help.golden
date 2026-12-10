@@ -1,5 +1,5 @@
 $ yard --help
-yard is a multi-backend file manager.
+yard is a multi-backend file manager. Run it without a command on a terminal for the full-screen interface.
 
 Usage:
   yard [flags]
@@ -24,6 +24,7 @@ Jobs:
   queue       List, follow, pause, resume, and cancel jobs
 
 Configuration:
+  keys        Show the TUI's key bindings and their conflicts
   sites       Manage configured sites
 
 Additional Commands:
@@ -66,7 +67,7 @@ Global Flags:
       --wait-timeout duration   how long to wait for the daemon to start (default daemon.wait_timeout)
 
 $ yard 
-yard is a multi-backend file manager.
+yard is a multi-backend file manager. Run it without a command on a terminal for the full-screen interface.
 
 Usage:
   yard [flags]
@@ -91,6 +92,7 @@ Jobs:
   queue       List, follow, pause, resume, and cancel jobs
 
 Configuration:
+  keys        Show the TUI's key bindings and their conflicts
   sites       Manage configured sites
 
 Additional Commands:

@@ -30,6 +30,7 @@ import (
 	"samuelks.com/switchyard/internal/secret"
 	"samuelks.com/switchyard/internal/transfer"
 	"samuelks.com/switchyard/internal/transfer/jobdb"
+	"samuelks.com/switchyard/internal/ui/tui"
 	"samuelks.com/switchyard/internal/vfs"
 	"samuelks.com/switchyard/internal/vfs/registry"
 )
@@ -70,6 +71,7 @@ type env struct {
 	stdout    io.Writer
 	stderr    io.Writer
 	stdinTTY  bool
+	stdoutTTY bool
 	stderrTTY bool
 	// readSecret reads a line from the terminal without echoing it.
 	readSecret func() (string, error)
@@ -77,7 +79,8 @@ type env struct {
 	cwd        string
 	configDir  func() (string, error)
 	stateDir   func() (string, error) // holds the job database
-	logDir     func() (string, error) // holds the daemon's log
+	logDir     func() (string, error) // holds the daemon's and TUI's logs
+	cacheDir   func() (string, error) // holds the TUI's viewer and editor copies
 	runDir     func() (string, error) // holds the daemon's socket; "" if the platform has none
 	tempDir    string                 // holds the fallback socket directory; default /tmp
 	// spawnDaemon starts "<program> args..." in the background, detached from this
@@ -88,6 +91,7 @@ type env struct {
 	registry    func() *registry.Registry
 	tz          *time.Location
 	transfer    transfer.Options // base options; config fills in the rest
+	tui         func(ctx context.Context, opts tui.Options) error
 }
 
 // Main runs the command line with the process arguments and exits. An interrupt cancels
@@ -116,6 +120,7 @@ func processEnv(stdout, stderr io.Writer) *env {
 		stdout:    stdout,
 		stderr:    stderr,
 		stdinTTY:  isTTY(os.Stdin),
+		stdoutTTY: isTTY(stdout),
 		stderrTTY: isTTY(stderr),
 		readSecret: func() (string, error) {
 			b, err := term.ReadPassword(int(os.Stdin.Fd())) //nolint:gosec // file descriptors fit in an int
@@ -139,9 +144,16 @@ func processEnv(stdout, stderr io.Writer) *env {
 			d, err := paths.Resolve()
 			return d.Run, err
 		},
+		cacheDir: func() (string, error) {
+			d, err := paths.Resolve()
+			return d.Cache, err
+		},
 		spawnDaemon: spawnProcess,
 		secrets:     secret.System{Getenv: os.Getenv},
 		tz:          time.Local,
+		tui: func(ctx context.Context, opts tui.Options) error {
+			return tui.Run(ctx, opts)
+		},
 	}
 	e.registry = func() *registry.Registry {
 		r := registry.New()
@@ -207,6 +219,7 @@ type app struct {
 	rpc       *client.Client // the daemon connection, if used
 	prompts   func()         // stops answering the daemon's prompts outside jobs
 	spawnOK   bool           // the command may start the daemon
+	tuiMode   bool           // the TUI owns the terminal: log to a file, prompt in the TUI
 	jobs      *jobdb.DB
 	status    statusLine
 	lines     chan lineResult // stdin lines, once a prompt has read any
@@ -215,9 +228,10 @@ type app struct {
 
 func (a *app) rootCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:           a.name,
-		Short:         "Multi-backend file manager",
-		Long:          a.name + " is a multi-backend file manager.",
+		Use:   a.name,
+		Short: "Multi-backend file manager",
+		Long: a.name + " is a multi-backend file manager. Run it without a command on a terminal " +
+			"for the full-screen interface.",
 		Version:       version(),
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -238,8 +252,7 @@ func (a *app) rootCmd() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			// The TUI is not built yet.
-			return cmd.Help()
+			return a.runTUI(cmd)
 		},
 	}
 	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
@@ -267,9 +280,10 @@ func (a *app) rootCmd() *cobra.Command {
 		c.GroupID = "jobs"
 		cmd.AddCommand(c)
 	}
-	sites := a.sitesCmd()
-	sites.GroupID = "config"
-	cmd.AddCommand(sites)
+	for _, c := range []*cobra.Command{a.sitesCmd(), a.keysCmd()} {
+		c.GroupID = "config"
+		cmd.AddCommand(c)
+	}
 	return cmd
 }
 
@@ -330,7 +344,7 @@ func (a *app) engine(ctx context.Context) (engine.API, error) {
 	}
 	if c != nil {
 		a.rpc, a.eng = c, c
-		if a.interactive() {
+		if a.interactive() && !a.tuiMode {
 			a.answerPrompts(c)
 		}
 		return c, nil
@@ -339,19 +353,23 @@ func (a *app) engine(ctx context.Context) (engine.API, error) {
 	topts.Workers = cfg.Transfer.Concurrency
 	topts.PerSite = cfg.Transfer.PerSiteConcurrency
 	topts.PartialSuffix = cfg.Transfer.PartialSuffix
-	if a.interactive() {
+	if a.interactive() && !a.tuiMode {
 		topts.Prompter = termPrompter{a}
 	}
 	// The command reports task failures itself; the engine's own reports would repeat
 	// them unless the user asked for detail.
 	topts.Logger = logging.New(a.stderr, max(a.level, slog.LevelError))
-	if a.level < slog.LevelWarn {
+	if a.level < slog.LevelWarn || a.tuiMode {
 		topts.Logger = slog.Default()
+	}
+	path, err := a.configPath()
+	if err != nil {
+		return nil, err
 	}
 	topts.Store = a.openJobs()
 	a.local = engine.New(engine.Options{
 		Registry:     a.registry(),
-		Resolve:      engine.Sites(cfg.SiteConfigs()),
+		Resolve:      newConfigResolver(path, cfg).resolve,
 		ConnsPerSite: cfg.Transfer.PerSiteConcurrency,
 		Transfer:     topts,
 	})

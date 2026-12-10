@@ -148,6 +148,7 @@ service FileSystemService {
   rpc Symlink(SymlinkRequest) returns (SymlinkResponse);
   rpc Readlink(ReadlinkRequest) returns (ReadlinkResponse);
   rpc Hash(HashRequest) returns (HashResponse);
+  rpc Usage(UsageRequest) returns (UsageResponse);
   rpc Applies(AppliesRequest) returns (AppliesResponse);
   // RunAction streams progress, then the result.
   rpc RunAction(RunActionRequest) returns (stream RunActionResponse);
@@ -328,6 +329,18 @@ message HashRequest {
 
 message HashResponse {
   bytes sum = 1;
+}
+
+message UsageRequest {
+  string site = 1;
+  string path = 2;
+}
+
+// Sizes in bytes; -1 means unknown.
+message UsageResponse {
+  int64 total = 1;
+  int64 free = 2;
+  int64 avail = 3;
 }
 
 message AppliesRequest {

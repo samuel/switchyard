@@ -208,3 +208,26 @@ func TestTrashRestore(t *testing.T) {
 		t.Errorf("trash not empty after restore: %v", got)
 	}
 }
+
+func TestUsage(t *testing.T) {
+	s := NewStore()
+	fsys := s.NewFS()
+	u, err := fsys.Usage(t.Context(), "/")
+	if err != nil || u.Total != -1 {
+		t.Fatalf("without a capacity: %+v, %v", u, err)
+	}
+	s.SetCapacity(100)
+	w, err := fsys.Create(t.Context(), "/f", vfs.CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(make([]byte, 30)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if u, err := fsys.Usage(t.Context(), "/f"); err != nil || u != (vfs.Usage{Total: 100, Free: 70, Avail: 70}) {
+		t.Errorf("with a capacity: %+v, %v", u, err)
+	}
+}

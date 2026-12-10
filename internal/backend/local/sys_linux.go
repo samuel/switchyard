@@ -22,3 +22,11 @@ func renameNoReplace(from, to string) error {
 	}
 	return nil
 }
+
+// blockSize is the unit of a statfs block count: the fragment size where reported.
+func blockSize(st *unix.Statfs_t) int64 {
+	if st.Frsize > 0 {
+		return st.Frsize
+	}
+	return st.Bsize
+}

@@ -19,6 +19,7 @@ var (
 	_ vfs.Symlinker  = (*FS)(nil)
 	_ vfs.Readlinker = (*FS)(nil)
 	_ vfs.Hasher     = (*FS)(nil)
+	_ vfs.Usager     = (*FS)(nil)
 	_ vfs.Selective  = (*FS)(nil)
 )
 
@@ -30,6 +31,8 @@ func (f *FS) Supports(name string) bool {
 		return f.has("copy-data")
 	case "Hasher":
 		return f.hasCheckFile()
+	case "Usager":
+		return f.has("statvfs@openssh.com")
 	}
 	return true
 }
@@ -245,6 +248,22 @@ func (f *FS) Readlink(ctx context.Context, p string) (string, error) {
 		return "", explain(ctx, c, "readlink", p, err, false)
 	}
 	return target, nil
+}
+
+// Usage implements vfs.Usager with the statvfs@openssh.com extension.
+func (f *FS) Usage(ctx context.Context, p string) (vfs.Usage, error) {
+	c, err := f.begin(ctx, "usage", p)
+	if err != nil {
+		return vfs.Usage{}, err
+	}
+	if !f.has("statvfs@openssh.com") {
+		return vfs.Usage{}, vfs.PathError("usage", p, vfs.ErrNotSupported)
+	}
+	u, err := c.statvfs(ctx, p)
+	if err != nil {
+		return vfs.Usage{}, explain(ctx, c, "usage", p, err, false)
+	}
+	return u, nil
 }
 
 // HashAlgos implements vfs.Hasher.

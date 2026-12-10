@@ -20,6 +20,7 @@ var (
 	_ vfs.Chtimeser   = (*FS)(nil)
 	_ vfs.Symlinker   = (*FS)(nil)
 	_ vfs.Readlinker  = (*FS)(nil)
+	_ vfs.Usager      = (*FS)(nil)
 	_ vfs.Hasher      = (*FS)(nil)
 )
 
@@ -259,6 +260,19 @@ func (f *FS) Readlink(ctx context.Context, p string) (string, error) {
 		return nil
 	})
 	return target, err
+}
+
+// Usage implements vfs.Usager; see Store.SetCapacity.
+func (f *FS) Usage(ctx context.Context, p string) (vfs.Usage, error) {
+	u := vfs.Usage{Total: -1, Free: -1, Avail: -1}
+	err := f.update(ctx, "usage", p, func(*node) error {
+		if s := f.store; s.limit > 0 {
+			free := max(s.limit-s.usedLocked(), 0)
+			u = vfs.Usage{Total: s.limit, Free: free, Avail: free}
+		}
+		return nil
+	})
+	return u, err
 }
 
 // HashAlgos implements vfs.Hasher.

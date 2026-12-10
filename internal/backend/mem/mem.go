@@ -33,6 +33,7 @@ type Store struct {
 	nextID uint64
 	trash  []trashItem
 	watch  watchers
+	limit  int64 // capacity Usage reports; 0 means unknown
 }
 
 type node struct {
@@ -50,6 +51,28 @@ type node struct {
 type trashItem struct {
 	path string
 	node *node
+}
+
+// SetCapacity sets the size Usage reports, with the bytes stored counted as used. Zero,
+// the default, reports the sizes as unknown.
+func (s *Store) SetCapacity(n int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.limit = n
+}
+
+// usedLocked returns the bytes of file data in the store.
+func (s *Store) usedLocked() int64 {
+	var used int64
+	var walk func(n *node)
+	walk = func(n *node) {
+		used += int64(len(n.data))
+		for _, k := range n.kids {
+			walk(k)
+		}
+	}
+	walk(s.root)
+	return used
 }
 
 // NewStore returns an empty store with a root directory.

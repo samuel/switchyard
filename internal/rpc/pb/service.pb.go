@@ -2928,6 +2928,119 @@ func (x *HashResponse) GetSum() []byte {
 	return nil
 }
 
+type UsageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Site          string                 `protobuf:"bytes,1,opt,name=site" json:"site,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageRequest) Reset() {
+	*x = UsageRequest{}
+	mi := &file_switchyard_v1_service_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageRequest) ProtoMessage() {}
+
+func (x *UsageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_switchyard_v1_service_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageRequest.ProtoReflect.Descriptor instead.
+func (*UsageRequest) Descriptor() ([]byte, []int) {
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *UsageRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *UsageRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+// Sizes in bytes; -1 means unknown.
+type UsageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total" json:"total,omitempty"`
+	Free          int64                  `protobuf:"varint,2,opt,name=free" json:"free,omitempty"`
+	Avail         int64                  `protobuf:"varint,3,opt,name=avail" json:"avail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageResponse) Reset() {
+	*x = UsageResponse{}
+	mi := &file_switchyard_v1_service_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageResponse) ProtoMessage() {}
+
+func (x *UsageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_switchyard_v1_service_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageResponse.ProtoReflect.Descriptor instead.
+func (*UsageResponse) Descriptor() ([]byte, []int) {
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *UsageResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *UsageResponse) GetFree() int64 {
+	if x != nil {
+		return x.Free
+	}
+	return 0
+}
+
+func (x *UsageResponse) GetAvail() int64 {
+	if x != nil {
+		return x.Avail
+	}
+	return 0
+}
+
 type AppliesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Site          string                 `protobuf:"bytes,1,opt,name=site" json:"site,omitempty"`
@@ -2939,7 +3052,7 @@ type AppliesRequest struct {
 
 func (x *AppliesRequest) Reset() {
 	*x = AppliesRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[55]
+	mi := &file_switchyard_v1_service_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2951,7 +3064,7 @@ func (x *AppliesRequest) String() string {
 func (*AppliesRequest) ProtoMessage() {}
 
 func (x *AppliesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[55]
+	mi := &file_switchyard_v1_service_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2964,7 +3077,7 @@ func (x *AppliesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliesRequest.ProtoReflect.Descriptor instead.
 func (*AppliesRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{55}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *AppliesRequest) GetSite() string {
@@ -2997,7 +3110,7 @@ type AppliesResponse struct {
 
 func (x *AppliesResponse) Reset() {
 	*x = AppliesResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[56]
+	mi := &file_switchyard_v1_service_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3009,7 +3122,7 @@ func (x *AppliesResponse) String() string {
 func (*AppliesResponse) ProtoMessage() {}
 
 func (x *AppliesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[56]
+	mi := &file_switchyard_v1_service_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3022,7 +3135,7 @@ func (x *AppliesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliesResponse.ProtoReflect.Descriptor instead.
 func (*AppliesResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{56}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *AppliesResponse) GetApplies() bool {
@@ -3042,7 +3155,7 @@ type RunActionRequest struct {
 
 func (x *RunActionRequest) Reset() {
 	*x = RunActionRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[57]
+	mi := &file_switchyard_v1_service_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3054,7 +3167,7 @@ func (x *RunActionRequest) String() string {
 func (*RunActionRequest) ProtoMessage() {}
 
 func (x *RunActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[57]
+	mi := &file_switchyard_v1_service_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3067,7 +3180,7 @@ func (x *RunActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunActionRequest.ProtoReflect.Descriptor instead.
 func (*RunActionRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{57}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *RunActionRequest) GetSite() string {
@@ -3097,7 +3210,7 @@ type RunActionResponse struct {
 
 func (x *RunActionResponse) Reset() {
 	*x = RunActionResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[58]
+	mi := &file_switchyard_v1_service_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3109,7 +3222,7 @@ func (x *RunActionResponse) String() string {
 func (*RunActionResponse) ProtoMessage() {}
 
 func (x *RunActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[58]
+	mi := &file_switchyard_v1_service_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3122,7 +3235,7 @@ func (x *RunActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunActionResponse.ProtoReflect.Descriptor instead.
 func (*RunActionResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{58}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *RunActionResponse) GetMsg() isRunActionResponse_Msg {
@@ -3347,7 +3460,14 @@ const file_switchyard_v1_service_proto_rawDesc = "" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04algo\x18\x03 \x01(\tR\x04algo\" \n" +
 	"\fHashResponse\x12\x10\n" +
-	"\x03sum\x18\x01 \x01(\fR\x03sum\"h\n" +
+	"\x03sum\x18\x01 \x01(\fR\x03sum\"6\n" +
+	"\fUsageRequest\x12\x12\n" +
+	"\x04site\x18\x01 \x01(\tR\x04site\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"O\n" +
+	"\rUsageResponse\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12\x12\n" +
+	"\x04free\x18\x02 \x01(\x03R\x04free\x12\x14\n" +
+	"\x05avail\x18\x03 \x01(\x03R\x05avail\"h\n" +
 	"\x0eAppliesRequest\x12\x12\n" +
 	"\x04site\x18\x01 \x01(\tR\x04site\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x122\n" +
@@ -3377,7 +3497,7 @@ const file_switchyard_v1_service_proto_rawDesc = "" +
 	"\x03Job\x12\x19.switchyard.v1.JobRequest\x1a\x1a.switchyard.v1.JobResponse\x12H\n" +
 	"\aControl\x12\x1d.switchyard.v1.ControlRequest\x1a\x1e.switchyard.v1.ControlResponse\x12P\n" +
 	"\tSubscribe\x12\x1f.switchyard.v1.SubscribeRequest\x1a .switchyard.v1.SubscribeResponse0\x01\x12W\n" +
-	"\fAnswerPrompt\x12\".switchyard.v1.AnswerPromptRequest\x1a#.switchyard.v1.AnswerPromptResponse2\xb8\v\n" +
+	"\fAnswerPrompt\x12\".switchyard.v1.AnswerPromptRequest\x1a#.switchyard.v1.AnswerPromptResponse2\xfc\v\n" +
 	"\x11FileSystemService\x12K\n" +
 	"\bDescribe\x12\x1e.switchyard.v1.DescribeRequest\x1a\x1f.switchyard.v1.DescribeResponse\x12?\n" +
 	"\x04Stat\x12\x1a.switchyard.v1.StatRequest\x1a\x1b.switchyard.v1.StatResponse\x12A\n" +
@@ -3396,7 +3516,8 @@ const file_switchyard_v1_service_proto_rawDesc = "" +
 	"\aChtimes\x12\x1d.switchyard.v1.ChtimesRequest\x1a\x1e.switchyard.v1.ChtimesResponse\x12H\n" +
 	"\aSymlink\x12\x1d.switchyard.v1.SymlinkRequest\x1a\x1e.switchyard.v1.SymlinkResponse\x12K\n" +
 	"\bReadlink\x12\x1e.switchyard.v1.ReadlinkRequest\x1a\x1f.switchyard.v1.ReadlinkResponse\x12?\n" +
-	"\x04Hash\x12\x1a.switchyard.v1.HashRequest\x1a\x1b.switchyard.v1.HashResponse\x12H\n" +
+	"\x04Hash\x12\x1a.switchyard.v1.HashRequest\x1a\x1b.switchyard.v1.HashResponse\x12B\n" +
+	"\x05Usage\x12\x1b.switchyard.v1.UsageRequest\x1a\x1c.switchyard.v1.UsageResponse\x12H\n" +
 	"\aApplies\x12\x1d.switchyard.v1.AppliesRequest\x1a\x1e.switchyard.v1.AppliesResponse\x12P\n" +
 	"\tRunAction\x12\x1f.switchyard.v1.RunActionRequest\x1a .switchyard.v1.RunActionResponse0\x01B3Z*samuelks.com/switchyard/internal/rpc/pb;pb\x92\x03\x04\b\x02 \x03b\beditionsp\xe8\a"
 
@@ -3413,7 +3534,7 @@ func file_switchyard_v1_service_proto_rawDescGZIP() []byte {
 }
 
 var file_switchyard_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_switchyard_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
+var file_switchyard_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_switchyard_v1_service_proto_goTypes = []any{
 	(StopMode)(0),                 // 0: switchyard.v1.StopMode
 	(*HelloRequest)(nil),          // 1: switchyard.v1.HelloRequest
@@ -3471,59 +3592,61 @@ var file_switchyard_v1_service_proto_goTypes = []any{
 	(*ReadlinkResponse)(nil),      // 53: switchyard.v1.ReadlinkResponse
 	(*HashRequest)(nil),           // 54: switchyard.v1.HashRequest
 	(*HashResponse)(nil),          // 55: switchyard.v1.HashResponse
-	(*AppliesRequest)(nil),        // 56: switchyard.v1.AppliesRequest
-	(*AppliesResponse)(nil),       // 57: switchyard.v1.AppliesResponse
-	(*RunActionRequest)(nil),      // 58: switchyard.v1.RunActionRequest
-	(*RunActionResponse)(nil),     // 59: switchyard.v1.RunActionResponse
-	nil,                           // 60: switchyard.v1.OpenRequest.ExtraEntry
-	nil,                           // 61: switchyard.v1.OpenRequest.SecretsEntry
-	nil,                           // 62: switchyard.v1.CreateStart.ExtraEntry
-	nil,                           // 63: switchyard.v1.CreateStart.SecretsEntry
-	(*timestamppb.Timestamp)(nil), // 64: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 65: google.protobuf.Duration
-	(*JobSpec)(nil),               // 66: switchyard.v1.JobSpec
-	(*JobState)(nil),              // 67: switchyard.v1.JobState
-	(*JobOp)(nil),                 // 68: switchyard.v1.JobOp
-	(*EventFilter)(nil),           // 69: switchyard.v1.EventFilter
-	(*Event)(nil),                 // 70: switchyard.v1.Event
-	(*Answer)(nil),                // 71: switchyard.v1.Answer
-	(*Info)(nil),                  // 72: switchyard.v1.Info
-	(HashCost)(0),                 // 73: switchyard.v1.HashCost
-	(*TrashInfo)(nil),             // 74: switchyard.v1.TrashInfo
-	(*ActionSpec)(nil),            // 75: switchyard.v1.ActionSpec
-	(*Entry)(nil),                 // 76: switchyard.v1.Entry
-	(*ActionRequest)(nil),         // 77: switchyard.v1.ActionRequest
-	(*ActionProgress)(nil),        // 78: switchyard.v1.ActionProgress
-	(*ActionResult)(nil),          // 79: switchyard.v1.ActionResult
+	(*UsageRequest)(nil),          // 56: switchyard.v1.UsageRequest
+	(*UsageResponse)(nil),         // 57: switchyard.v1.UsageResponse
+	(*AppliesRequest)(nil),        // 58: switchyard.v1.AppliesRequest
+	(*AppliesResponse)(nil),       // 59: switchyard.v1.AppliesResponse
+	(*RunActionRequest)(nil),      // 60: switchyard.v1.RunActionRequest
+	(*RunActionResponse)(nil),     // 61: switchyard.v1.RunActionResponse
+	nil,                           // 62: switchyard.v1.OpenRequest.ExtraEntry
+	nil,                           // 63: switchyard.v1.OpenRequest.SecretsEntry
+	nil,                           // 64: switchyard.v1.CreateStart.ExtraEntry
+	nil,                           // 65: switchyard.v1.CreateStart.SecretsEntry
+	(*timestamppb.Timestamp)(nil), // 66: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 67: google.protobuf.Duration
+	(*JobSpec)(nil),               // 68: switchyard.v1.JobSpec
+	(*JobState)(nil),              // 69: switchyard.v1.JobState
+	(*JobOp)(nil),                 // 70: switchyard.v1.JobOp
+	(*EventFilter)(nil),           // 71: switchyard.v1.EventFilter
+	(*Event)(nil),                 // 72: switchyard.v1.Event
+	(*Answer)(nil),                // 73: switchyard.v1.Answer
+	(*Info)(nil),                  // 74: switchyard.v1.Info
+	(HashCost)(0),                 // 75: switchyard.v1.HashCost
+	(*TrashInfo)(nil),             // 76: switchyard.v1.TrashInfo
+	(*ActionSpec)(nil),            // 77: switchyard.v1.ActionSpec
+	(*Entry)(nil),                 // 78: switchyard.v1.Entry
+	(*ActionRequest)(nil),         // 79: switchyard.v1.ActionRequest
+	(*ActionProgress)(nil),        // 80: switchyard.v1.ActionProgress
+	(*ActionResult)(nil),          // 81: switchyard.v1.ActionResult
 }
 var file_switchyard_v1_service_proto_depIdxs = []int32{
-	64, // 0: switchyard.v1.StatusResponse.started:type_name -> google.protobuf.Timestamp
-	65, // 1: switchyard.v1.StatusResponse.idle_timeout:type_name -> google.protobuf.Duration
+	66, // 0: switchyard.v1.StatusResponse.started:type_name -> google.protobuf.Timestamp
+	67, // 1: switchyard.v1.StatusResponse.idle_timeout:type_name -> google.protobuf.Duration
 	0,  // 2: switchyard.v1.StopRequest.mode:type_name -> switchyard.v1.StopMode
-	66, // 3: switchyard.v1.SubmitRequest.spec:type_name -> switchyard.v1.JobSpec
-	67, // 4: switchyard.v1.JobsResponse.jobs:type_name -> switchyard.v1.JobState
-	67, // 5: switchyard.v1.JobResponse.job:type_name -> switchyard.v1.JobState
-	68, // 6: switchyard.v1.ControlRequest.op:type_name -> switchyard.v1.JobOp
-	69, // 7: switchyard.v1.SubscribeRequest.filter:type_name -> switchyard.v1.EventFilter
-	70, // 8: switchyard.v1.SubscribeResponse.event:type_name -> switchyard.v1.Event
-	71, // 9: switchyard.v1.AnswerPromptRequest.answer:type_name -> switchyard.v1.Answer
-	72, // 10: switchyard.v1.DescribeResponse.info:type_name -> switchyard.v1.Info
-	73, // 11: switchyard.v1.DescribeResponse.hash_cost:type_name -> switchyard.v1.HashCost
-	74, // 12: switchyard.v1.DescribeResponse.trash_info:type_name -> switchyard.v1.TrashInfo
-	75, // 13: switchyard.v1.DescribeResponse.actions:type_name -> switchyard.v1.ActionSpec
-	76, // 14: switchyard.v1.StatResponse.entry:type_name -> switchyard.v1.Entry
-	76, // 15: switchyard.v1.ListResponse.entries:type_name -> switchyard.v1.Entry
-	60, // 16: switchyard.v1.OpenRequest.extra:type_name -> switchyard.v1.OpenRequest.ExtraEntry
-	61, // 17: switchyard.v1.OpenRequest.secrets:type_name -> switchyard.v1.OpenRequest.SecretsEntry
-	64, // 18: switchyard.v1.CreateStart.mod_time:type_name -> google.protobuf.Timestamp
-	62, // 19: switchyard.v1.CreateStart.extra:type_name -> switchyard.v1.CreateStart.ExtraEntry
-	63, // 20: switchyard.v1.CreateStart.secrets:type_name -> switchyard.v1.CreateStart.SecretsEntry
+	68, // 3: switchyard.v1.SubmitRequest.spec:type_name -> switchyard.v1.JobSpec
+	69, // 4: switchyard.v1.JobsResponse.jobs:type_name -> switchyard.v1.JobState
+	69, // 5: switchyard.v1.JobResponse.job:type_name -> switchyard.v1.JobState
+	70, // 6: switchyard.v1.ControlRequest.op:type_name -> switchyard.v1.JobOp
+	71, // 7: switchyard.v1.SubscribeRequest.filter:type_name -> switchyard.v1.EventFilter
+	72, // 8: switchyard.v1.SubscribeResponse.event:type_name -> switchyard.v1.Event
+	73, // 9: switchyard.v1.AnswerPromptRequest.answer:type_name -> switchyard.v1.Answer
+	74, // 10: switchyard.v1.DescribeResponse.info:type_name -> switchyard.v1.Info
+	75, // 11: switchyard.v1.DescribeResponse.hash_cost:type_name -> switchyard.v1.HashCost
+	76, // 12: switchyard.v1.DescribeResponse.trash_info:type_name -> switchyard.v1.TrashInfo
+	77, // 13: switchyard.v1.DescribeResponse.actions:type_name -> switchyard.v1.ActionSpec
+	78, // 14: switchyard.v1.StatResponse.entry:type_name -> switchyard.v1.Entry
+	78, // 15: switchyard.v1.ListResponse.entries:type_name -> switchyard.v1.Entry
+	62, // 16: switchyard.v1.OpenRequest.extra:type_name -> switchyard.v1.OpenRequest.ExtraEntry
+	63, // 17: switchyard.v1.OpenRequest.secrets:type_name -> switchyard.v1.OpenRequest.SecretsEntry
+	66, // 18: switchyard.v1.CreateStart.mod_time:type_name -> google.protobuf.Timestamp
+	64, // 19: switchyard.v1.CreateStart.extra:type_name -> switchyard.v1.CreateStart.ExtraEntry
+	65, // 20: switchyard.v1.CreateStart.secrets:type_name -> switchyard.v1.CreateStart.SecretsEntry
 	27, // 21: switchyard.v1.CreateRequest.start:type_name -> switchyard.v1.CreateStart
-	64, // 22: switchyard.v1.ChtimesRequest.mtime:type_name -> google.protobuf.Timestamp
-	76, // 23: switchyard.v1.AppliesRequest.selection:type_name -> switchyard.v1.Entry
-	77, // 24: switchyard.v1.RunActionRequest.request:type_name -> switchyard.v1.ActionRequest
-	78, // 25: switchyard.v1.RunActionResponse.progress:type_name -> switchyard.v1.ActionProgress
-	79, // 26: switchyard.v1.RunActionResponse.result:type_name -> switchyard.v1.ActionResult
+	66, // 22: switchyard.v1.ChtimesRequest.mtime:type_name -> google.protobuf.Timestamp
+	78, // 23: switchyard.v1.AppliesRequest.selection:type_name -> switchyard.v1.Entry
+	79, // 24: switchyard.v1.RunActionRequest.request:type_name -> switchyard.v1.ActionRequest
+	80, // 25: switchyard.v1.RunActionResponse.progress:type_name -> switchyard.v1.ActionProgress
+	81, // 26: switchyard.v1.RunActionResponse.result:type_name -> switchyard.v1.ActionResult
 	1,  // 27: switchyard.v1.DaemonService.Hello:input_type -> switchyard.v1.HelloRequest
 	3,  // 28: switchyard.v1.DaemonService.Status:input_type -> switchyard.v1.StatusRequest
 	5,  // 29: switchyard.v1.DaemonService.Stop:input_type -> switchyard.v1.StopRequest
@@ -3551,39 +3674,41 @@ var file_switchyard_v1_service_proto_depIdxs = []int32{
 	50, // 51: switchyard.v1.FileSystemService.Symlink:input_type -> switchyard.v1.SymlinkRequest
 	52, // 52: switchyard.v1.FileSystemService.Readlink:input_type -> switchyard.v1.ReadlinkRequest
 	54, // 53: switchyard.v1.FileSystemService.Hash:input_type -> switchyard.v1.HashRequest
-	56, // 54: switchyard.v1.FileSystemService.Applies:input_type -> switchyard.v1.AppliesRequest
-	58, // 55: switchyard.v1.FileSystemService.RunAction:input_type -> switchyard.v1.RunActionRequest
-	2,  // 56: switchyard.v1.DaemonService.Hello:output_type -> switchyard.v1.HelloResponse
-	4,  // 57: switchyard.v1.DaemonService.Status:output_type -> switchyard.v1.StatusResponse
-	6,  // 58: switchyard.v1.DaemonService.Stop:output_type -> switchyard.v1.StopResponse
-	8,  // 59: switchyard.v1.EngineService.Submit:output_type -> switchyard.v1.SubmitResponse
-	10, // 60: switchyard.v1.EngineService.Jobs:output_type -> switchyard.v1.JobsResponse
-	12, // 61: switchyard.v1.EngineService.Job:output_type -> switchyard.v1.JobResponse
-	14, // 62: switchyard.v1.EngineService.Control:output_type -> switchyard.v1.ControlResponse
-	16, // 63: switchyard.v1.EngineService.Subscribe:output_type -> switchyard.v1.SubscribeResponse
-	18, // 64: switchyard.v1.EngineService.AnswerPrompt:output_type -> switchyard.v1.AnswerPromptResponse
-	20, // 65: switchyard.v1.FileSystemService.Describe:output_type -> switchyard.v1.DescribeResponse
-	22, // 66: switchyard.v1.FileSystemService.Stat:output_type -> switchyard.v1.StatResponse
-	24, // 67: switchyard.v1.FileSystemService.List:output_type -> switchyard.v1.ListResponse
-	26, // 68: switchyard.v1.FileSystemService.Open:output_type -> switchyard.v1.OpenResponse
-	29, // 69: switchyard.v1.FileSystemService.Create:output_type -> switchyard.v1.CreateResponse
-	31, // 70: switchyard.v1.FileSystemService.Mkdir:output_type -> switchyard.v1.MkdirResponse
-	33, // 71: switchyard.v1.FileSystemService.Remove:output_type -> switchyard.v1.RemoveResponse
-	35, // 72: switchyard.v1.FileSystemService.Rename:output_type -> switchyard.v1.RenameResponse
-	37, // 73: switchyard.v1.FileSystemService.CopyFrom:output_type -> switchyard.v1.CopyFromResponse
-	39, // 74: switchyard.v1.FileSystemService.RemoveAll:output_type -> switchyard.v1.RemoveAllResponse
-	41, // 75: switchyard.v1.FileSystemService.CanTrash:output_type -> switchyard.v1.CanTrashResponse
-	43, // 76: switchyard.v1.FileSystemService.Trash:output_type -> switchyard.v1.TrashResponse
-	45, // 77: switchyard.v1.FileSystemService.Chmod:output_type -> switchyard.v1.ChmodResponse
-	47, // 78: switchyard.v1.FileSystemService.Chown:output_type -> switchyard.v1.ChownResponse
-	49, // 79: switchyard.v1.FileSystemService.Chtimes:output_type -> switchyard.v1.ChtimesResponse
-	51, // 80: switchyard.v1.FileSystemService.Symlink:output_type -> switchyard.v1.SymlinkResponse
-	53, // 81: switchyard.v1.FileSystemService.Readlink:output_type -> switchyard.v1.ReadlinkResponse
-	55, // 82: switchyard.v1.FileSystemService.Hash:output_type -> switchyard.v1.HashResponse
-	57, // 83: switchyard.v1.FileSystemService.Applies:output_type -> switchyard.v1.AppliesResponse
-	59, // 84: switchyard.v1.FileSystemService.RunAction:output_type -> switchyard.v1.RunActionResponse
-	56, // [56:85] is the sub-list for method output_type
-	27, // [27:56] is the sub-list for method input_type
+	56, // 54: switchyard.v1.FileSystemService.Usage:input_type -> switchyard.v1.UsageRequest
+	58, // 55: switchyard.v1.FileSystemService.Applies:input_type -> switchyard.v1.AppliesRequest
+	60, // 56: switchyard.v1.FileSystemService.RunAction:input_type -> switchyard.v1.RunActionRequest
+	2,  // 57: switchyard.v1.DaemonService.Hello:output_type -> switchyard.v1.HelloResponse
+	4,  // 58: switchyard.v1.DaemonService.Status:output_type -> switchyard.v1.StatusResponse
+	6,  // 59: switchyard.v1.DaemonService.Stop:output_type -> switchyard.v1.StopResponse
+	8,  // 60: switchyard.v1.EngineService.Submit:output_type -> switchyard.v1.SubmitResponse
+	10, // 61: switchyard.v1.EngineService.Jobs:output_type -> switchyard.v1.JobsResponse
+	12, // 62: switchyard.v1.EngineService.Job:output_type -> switchyard.v1.JobResponse
+	14, // 63: switchyard.v1.EngineService.Control:output_type -> switchyard.v1.ControlResponse
+	16, // 64: switchyard.v1.EngineService.Subscribe:output_type -> switchyard.v1.SubscribeResponse
+	18, // 65: switchyard.v1.EngineService.AnswerPrompt:output_type -> switchyard.v1.AnswerPromptResponse
+	20, // 66: switchyard.v1.FileSystemService.Describe:output_type -> switchyard.v1.DescribeResponse
+	22, // 67: switchyard.v1.FileSystemService.Stat:output_type -> switchyard.v1.StatResponse
+	24, // 68: switchyard.v1.FileSystemService.List:output_type -> switchyard.v1.ListResponse
+	26, // 69: switchyard.v1.FileSystemService.Open:output_type -> switchyard.v1.OpenResponse
+	29, // 70: switchyard.v1.FileSystemService.Create:output_type -> switchyard.v1.CreateResponse
+	31, // 71: switchyard.v1.FileSystemService.Mkdir:output_type -> switchyard.v1.MkdirResponse
+	33, // 72: switchyard.v1.FileSystemService.Remove:output_type -> switchyard.v1.RemoveResponse
+	35, // 73: switchyard.v1.FileSystemService.Rename:output_type -> switchyard.v1.RenameResponse
+	37, // 74: switchyard.v1.FileSystemService.CopyFrom:output_type -> switchyard.v1.CopyFromResponse
+	39, // 75: switchyard.v1.FileSystemService.RemoveAll:output_type -> switchyard.v1.RemoveAllResponse
+	41, // 76: switchyard.v1.FileSystemService.CanTrash:output_type -> switchyard.v1.CanTrashResponse
+	43, // 77: switchyard.v1.FileSystemService.Trash:output_type -> switchyard.v1.TrashResponse
+	45, // 78: switchyard.v1.FileSystemService.Chmod:output_type -> switchyard.v1.ChmodResponse
+	47, // 79: switchyard.v1.FileSystemService.Chown:output_type -> switchyard.v1.ChownResponse
+	49, // 80: switchyard.v1.FileSystemService.Chtimes:output_type -> switchyard.v1.ChtimesResponse
+	51, // 81: switchyard.v1.FileSystemService.Symlink:output_type -> switchyard.v1.SymlinkResponse
+	53, // 82: switchyard.v1.FileSystemService.Readlink:output_type -> switchyard.v1.ReadlinkResponse
+	55, // 83: switchyard.v1.FileSystemService.Hash:output_type -> switchyard.v1.HashResponse
+	57, // 84: switchyard.v1.FileSystemService.Usage:output_type -> switchyard.v1.UsageResponse
+	59, // 85: switchyard.v1.FileSystemService.Applies:output_type -> switchyard.v1.AppliesResponse
+	61, // 86: switchyard.v1.FileSystemService.RunAction:output_type -> switchyard.v1.RunActionResponse
+	57, // [57:87] is the sub-list for method output_type
+	27, // [27:57] is the sub-list for method input_type
 	27, // [27:27] is the sub-list for extension type_name
 	27, // [27:27] is the sub-list for extension extendee
 	0,  // [0:27] is the sub-list for field type_name
@@ -3603,7 +3728,7 @@ func file_switchyard_v1_service_proto_init() {
 		(*CreateRequest_Commit)(nil),
 		(*CreateRequest_Abort)(nil),
 	}
-	file_switchyard_v1_service_proto_msgTypes[58].OneofWrappers = []any{
+	file_switchyard_v1_service_proto_msgTypes[60].OneofWrappers = []any{
 		(*RunActionResponse_Progress)(nil),
 		(*RunActionResponse_Result)(nil),
 	}
@@ -3613,7 +3738,7 @@ func file_switchyard_v1_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_switchyard_v1_service_proto_rawDesc), len(file_switchyard_v1_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   63,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

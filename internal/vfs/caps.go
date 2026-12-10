@@ -150,10 +150,22 @@ type Watcher interface {
 	Watch(ctx context.Context, p string) iter.Seq2[string, error]
 }
 
+// Usager reports the space of the volume holding a path.
+type Usager interface {
+	Usage(ctx context.Context, p string) (Usage, error)
+}
+
+// Usage is a volume's size and free space in bytes; -1 means unknown.
+type Usage struct {
+	Total int64
+	Free  int64 // free on the volume
+	Avail int64 // free for this user, which may be less than Free
+}
+
 // CapabilityNames lists the capability interfaces of this package by name.
 var CapabilityNames = []string{
 	"Renamer", "Copier", "RemoveAller", "Trasher", "Chmoder", "Chowner", "Chtimeser",
-	"Symlinker", "Readlinker", "Hasher", "Watcher",
+	"Symlinker", "Readlinker", "Hasher", "Watcher", "Usager",
 }
 
 // Supports reports whether fsys has the capability interface of this package named name.
@@ -182,6 +194,8 @@ func Supports(fsys FS, name string) bool {
 		_, ok = As[Hasher](fsys)
 	case "Watcher":
 		_, ok = As[Watcher](fsys)
+	case "Usager":
+		_, ok = As[Usager](fsys)
 	}
 	return ok
 }

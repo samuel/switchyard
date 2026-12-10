@@ -31,6 +31,7 @@ var (
 	_ vfs.Symlinker          = (*notifyFS)(nil)
 	_ vfs.Readlinker         = (*notifyFS)(nil)
 	_ vfs.Hasher             = (*notifyFS)(nil)
+	_ vfs.Usager             = (*notifyFS)(nil)
 	_ vfs.Watcher            = (*notifyFS)(nil)
 	_ action.Actioner        = (*notifyFS)(nil)
 	_ action.DownloadRenewer = (*notifyFS)(nil)
@@ -166,6 +167,14 @@ func (n *notifyFS) Readlink(ctx context.Context, p string) (string, error) {
 		return "", vfs.PathError("readlink", p, vfs.ErrNotSupported)
 	}
 	return r.Readlink(ctx, p)
+}
+
+func (n *notifyFS) Usage(ctx context.Context, p string) (vfs.Usage, error) {
+	u, ok := vfs.As[vfs.Usager](n.FS)
+	if !ok {
+		return vfs.Usage{}, vfs.PathError("usage", p, vfs.ErrNotSupported)
+	}
+	return u.Usage(ctx, p)
 }
 
 func (n *notifyFS) HashAlgos() []vfs.HashAlgo {

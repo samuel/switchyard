@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"sync"
 
@@ -667,6 +668,26 @@ func (c *client) checkFile(ctx context.Context, p, algo string) ([]byte, error) 
 		return nil, fmt.Errorf("server hashed with %s, not %s: %w", used, algo, vfs.ErrNotSupported)
 	}
 	return sum, nil
+}
+
+// statvfs asks statvfs@openssh.com for the space of the volume holding p.
+func (c *client) statvfs(ctx context.Context, p string) (vfs.Usage, error) {
+	r, err := c.extended(ctx, "statvfs@openssh.com", buffer{}.string(p))
+	if err != nil {
+		return vfs.Usage{}, err
+	}
+	r.uint64() // f_bsize
+	frsize, blocks, bfree, bavail := r.uint64(), r.uint64(), r.uint64(), r.uint64()
+	if r.err != nil {
+		return vfs.Usage{}, r.err
+	}
+	size := func(n uint64) int64 {
+		if frsize == 0 || n > math.MaxInt64/frsize {
+			return -1
+		}
+		return int64(n * frsize) //nolint:gosec // checked above
+	}
+	return vfs.Usage{Total: size(blocks), Free: size(bfree), Avail: size(bavail)}, nil
 }
 
 // idNames asks users-groups-by-id@openssh.com for user and group names; unknown IDs

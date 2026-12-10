@@ -1,9 +1,8 @@
 # Switchyard
 
 Switchyard is a multi-backend file manager in the style of Midnight Commander and Transmit,
-with a two-panel TUI and a non-interactive CLI. It is in early development: the command
-line works with local disk and SFTP servers and runs jobs in a background daemon; the TUI
-is not built yet.
+with a two-panel TUI and a non-interactive CLI. It is in early development: it works with
+local disk and SFTP servers and runs jobs in a background daemon.
 
 ## Goals
 
@@ -66,6 +65,7 @@ Locations are local paths (relative to the working directory), configured sites 
 | `actions <location>` | List a site's custom actions |
 | `action <location>... <id> [--param k=v]...` | Run a custom action |
 | `sites [list\|add\|rm\|test]` | Manage configured sites; `test` connects and lists the base path |
+| `keys [--context name]` | Show the TUI's key bindings, and report conflicts on stderr |
 
 `cp`, `mv`, `put`, and `get` take `--on-conflict` (`ask`, `overwrite`, `skip`,
 `skip-same`, `newer`, `rename`, `continue`, or `fail`; the default is `fail`, or `ask` with
@@ -88,6 +88,59 @@ stopped. A job that failed can be resumed with `yard queue resume <id>` to retry
 items, optionally with a different `--on-conflict` or `--trash-fallback`. `yard queue
 cancel <id>` gives up on a stopped job and removes its partial files. `queue list` shows
 unfinished jobs (`-a` includes finished ones, which are kept for a week).
+
+### The TUI
+
+`yard` with no command on a terminal opens two panels, each showing a directory on any
+site. Jobs it starts run in the daemon when one is running or can be started (so they
+continue after you quit), else in the process. Questions from jobs, such as what to do
+when a file exists or an SSH host key to trust, come up as dialogs. It logs to `tui.log`
+in the log directory.
+
+The default keys follow Midnight Commander. On terminals that don't pass function keys,
+Esc then a digit (Esc 5 for F5) or the Alt letter works instead:
+
+| Key | Alternate | Does |
+|---|---|---|
+| F1 | Alt-H | Key bindings |
+| F2 | Alt-A | Backend actions for the selection |
+| F3 / F4 | Alt-V / Alt-E | View (text or hex) / edit in `$VISUAL` or `$EDITOR` |
+| F5 / F6 | Alt-C / Alt-M | Copy / move to the other panel |
+| Shift-F6 | Alt-R | Rename |
+| F7 | Alt-N | Make directory |
+| F8 | Alt-X, Delete | Move to the trash (the dialog says when a location has none) |
+| Shift-F8 | Alt-D | Delete permanently |
+| F9 | Ctrl-P, `:` | Command palette, including backend actions |
+| F10 | Alt-Q | Quit |
+| Insert, Space | | Select; `+` / `-` by pattern, `*` inverts |
+| Tab | | Switch panels |
+| Ctrl-L | Alt-L | Go to a location |
+| Ctrl-\\ | Alt-B | Bookmarks and recent locations |
+| Alt-J | | Transfer queue: pause, resume, cancel, details |
+| Alt-O | | Sites: add, edit, delete, test, set passwords |
+| Alt-Y | | Sync to the other panel, after a preview |
+| `/`, Alt-., Alt-S | | Filter, show hidden files, change the sort |
+| Ctrl-O | | A shell in the panel's local directory |
+
+The mouse selects (click), opens (double click), scrolls, and presses the bar's F-keys.
+Each panel's bottom line shows the selection and the free space where the backend
+reports it.
+
+`keymap.toml` next to `config.toml` changes bindings per context (`global`, `panel`,
+`viewer`, `dialog`, `queue`, `palette`). A key is a name such as `f5`, `shift+f8`,
+`ctrl+r`, or `alt+c`; space separates the keys of a chord, such as `"esc 5"`. A value
+of `""` removes a binding, and `action:<id>` binds a backend action. `yard keys` lists the
+result.
+
+```toml
+[panel]
+"ctrl+k" = "panel.mkdir"
+"f2" = "action:putio.zip_download"
+"alt+a" = ""
+
+[viewer]
+"x" = "viewer.close"
+```
 
 ### The daemon
 
@@ -168,6 +221,10 @@ Exit codes: 0 success, 1 failure, 2 usage error, 3 partial failure (some items f
 errors.
 
 ```toml
+[ui]
+show_hidden = false
+keymap = "mc"            # the preset keymap.toml changes
+
 [daemon]
 mode = "auto"            # auto | off | required
 idle_timeout = "5m"      # exit after this long with nothing to do
@@ -205,9 +262,9 @@ from `SWITCHYARD_SECRET_<NAME>` in the environment, which takes precedence.
 | Purpose | macOS | Linux |
 |---|---|---|
 | Config | `~/Library/Application Support/switchyard` | `$XDG_CONFIG_HOME/switchyard` (`~/.config/switchyard`) |
-| State (job database `jobs.db`) | `~/Library/Application Support/switchyard/state` | `$XDG_STATE_HOME/switchyard` (`~/.local/state/switchyard`) |
-| Logs | `~/Library/Logs/switchyard` | `$XDG_STATE_HOME/switchyard/logs` |
-| Cache | `~/Library/Caches/switchyard` | `$XDG_CACHE_HOME/switchyard` (`~/.cache/switchyard`) |
+| State (job database `jobs.db`, TUI `bookmarks.json`) | `~/Library/Application Support/switchyard/state` | `$XDG_STATE_HOME/switchyard` (`~/.local/state/switchyard`) |
+| Logs (`daemon.log`, `tui.log`) | `~/Library/Logs/switchyard` | `$XDG_STATE_HOME/switchyard/logs` |
+| Cache (viewer and editor copies of remote files) | `~/Library/Caches/switchyard` | `$XDG_CACHE_HOME/switchyard` (`~/.cache/switchyard`) |
 | Daemon socket and lock | `~/Library/Application Support/switchyard/run` | `$XDG_RUNTIME_DIR/switchyard` |
 
 ## Development

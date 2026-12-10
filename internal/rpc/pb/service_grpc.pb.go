@@ -525,6 +525,7 @@ const (
 	FileSystemService_Symlink_FullMethodName   = "/switchyard.v1.FileSystemService/Symlink"
 	FileSystemService_Readlink_FullMethodName  = "/switchyard.v1.FileSystemService/Readlink"
 	FileSystemService_Hash_FullMethodName      = "/switchyard.v1.FileSystemService/Hash"
+	FileSystemService_Usage_FullMethodName     = "/switchyard.v1.FileSystemService/Usage"
 	FileSystemService_Applies_FullMethodName   = "/switchyard.v1.FileSystemService/Applies"
 	FileSystemService_RunAction_FullMethodName = "/switchyard.v1.FileSystemService/RunAction"
 )
@@ -556,6 +557,7 @@ type FileSystemServiceClient interface {
 	Symlink(ctx context.Context, in *SymlinkRequest, opts ...grpc.CallOption) (*SymlinkResponse, error)
 	Readlink(ctx context.Context, in *ReadlinkRequest, opts ...grpc.CallOption) (*ReadlinkResponse, error)
 	Hash(ctx context.Context, in *HashRequest, opts ...grpc.CallOption) (*HashResponse, error)
+	Usage(ctx context.Context, in *UsageRequest, opts ...grpc.CallOption) (*UsageResponse, error)
 	Applies(ctx context.Context, in *AppliesRequest, opts ...grpc.CallOption) (*AppliesResponse, error)
 	// RunAction streams progress, then the result.
 	RunAction(ctx context.Context, in *RunActionRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RunActionResponse], error)
@@ -770,6 +772,16 @@ func (c *fileSystemServiceClient) Hash(ctx context.Context, in *HashRequest, opt
 	return out, nil
 }
 
+func (c *fileSystemServiceClient) Usage(ctx context.Context, in *UsageRequest, opts ...grpc.CallOption) (*UsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UsageResponse)
+	err := c.cc.Invoke(ctx, FileSystemService_Usage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *fileSystemServiceClient) Applies(ctx context.Context, in *AppliesRequest, opts ...grpc.CallOption) (*AppliesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AppliesResponse)
@@ -826,6 +838,7 @@ type FileSystemServiceServer interface {
 	Symlink(context.Context, *SymlinkRequest) (*SymlinkResponse, error)
 	Readlink(context.Context, *ReadlinkRequest) (*ReadlinkResponse, error)
 	Hash(context.Context, *HashRequest) (*HashResponse, error)
+	Usage(context.Context, *UsageRequest) (*UsageResponse, error)
 	Applies(context.Context, *AppliesRequest) (*AppliesResponse, error)
 	// RunAction streams progress, then the result.
 	RunAction(*RunActionRequest, grpc.ServerStreamingServer[RunActionResponse]) error
@@ -892,6 +905,9 @@ func (UnimplementedFileSystemServiceServer) Readlink(context.Context, *ReadlinkR
 }
 func (UnimplementedFileSystemServiceServer) Hash(context.Context, *HashRequest) (*HashResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Hash not implemented")
+}
+func (UnimplementedFileSystemServiceServer) Usage(context.Context, *UsageRequest) (*UsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Usage not implemented")
 }
 func (UnimplementedFileSystemServiceServer) Applies(context.Context, *AppliesRequest) (*AppliesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Applies not implemented")
@@ -1219,6 +1235,24 @@ func _FileSystemService_Hash_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FileSystemService_Usage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileSystemServiceServer).Usage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileSystemService_Usage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileSystemServiceServer).Usage(ctx, req.(*UsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _FileSystemService_Applies_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AppliesRequest)
 	if err := dec(in); err != nil {
@@ -1314,6 +1348,10 @@ var FileSystemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Hash",
 			Handler:    _FileSystemService_Hash_Handler,
+		},
+		{
+			MethodName: "Usage",
+			Handler:    _FileSystemService_Usage_Handler,
 		},
 		{
 			MethodName: "Applies",

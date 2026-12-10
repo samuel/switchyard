@@ -3,6 +3,7 @@ package vfstest
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"strconv"
 	"testing"
@@ -25,6 +26,28 @@ var capTests = []test{
 	{name: "Hasher", fn: testHasher, skip: implements[vfs.Hasher]("Hasher")},
 	{name: "Actioner", fn: testActioner, skip: implements[action.Actioner]("action.Actioner")},
 	{name: "Watcher", fn: testWatcher, skip: implements[vfs.Watcher]("Watcher")},
+	{name: "Usager", fn: testUsager, skip: implements[vfs.Usager]("Usager")},
+}
+
+func testUsager(t *testing.T, h *harness) {
+	ctx := t.Context()
+	u, _ := vfs.As[vfs.Usager](h.fs)
+	h.write(h.path("f"), []byte("x"))
+	for _, p := range []string{h.dir, h.path("f")} {
+		got, err := u.Usage(ctx, p)
+		if err != nil {
+			t.Fatalf("Usage(%s): %v", p, err)
+		}
+		if got.Total < -1 || got.Free < -1 || got.Avail < -1 {
+			t.Errorf("Usage(%s) = %+v: negative values other than -1", p, got)
+		}
+		if got.Total >= 0 && (got.Free > got.Total || got.Avail > got.Total) {
+			t.Errorf("Usage(%s) = %+v: free space above the total", p, got)
+		}
+	}
+	if _, err := u.Usage(ctx, h.path("missing")); !errors.Is(err, vfs.ErrNotExist) {
+		t.Errorf("Usage of a missing path: %v, want ErrNotExist", err)
+	}
 }
 
 func testRenamer(t *testing.T, h *harness) {

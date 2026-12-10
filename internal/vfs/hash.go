@@ -51,7 +51,7 @@ func NewHash(algo HashAlgo) (hash.Hash, error) {
 // Hash returns the checksum of file p, using the backend's Hasher when it supports algo and
 // otherwise reading the file through the client.
 func Hash(ctx context.Context, fsys FS, p string, algo HashAlgo) ([]byte, error) {
-	if h, ok := fsys.(Hasher); ok && slices.Contains(h.HashAlgos(), algo) {
+	if h, ok := As[Hasher](fsys); ok && slices.Contains(h.HashAlgos(), algo) {
 		return h.Hash(ctx, p, algo)
 	}
 	return HashRead(ctx, fsys, p, algo)

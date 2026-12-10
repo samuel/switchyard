@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"samuelks.com/switchyard/internal/engine"
 	"samuelks.com/switchyard/internal/logging"
 	"samuelks.com/switchyard/internal/paths"
+	"samuelks.com/switchyard/internal/rpc/client"
 	"samuelks.com/switchyard/internal/secret"
 	"samuelks.com/switchyard/internal/transfer"
 	"samuelks.com/switchyard/internal/transfer/jobdb"
@@ -49,6 +51,12 @@ func usagef(format string, args ...any) error {
 	return usageError{fmt.Errorf(format, args...)}
 }
 
+// exitError ends a command with an exit code and no message; the command already
+// explained the outcome.
+type exitError int
+
+func (e exitError) Error() string { return "exit " + strconv.Itoa(int(e)) }
+
 // partialError marks a job in which some items failed and others succeeded.
 type partialError struct{ err error }
 
@@ -68,10 +76,17 @@ type env struct {
 	cwd        string
 	configDir  func() (string, error)
 	stateDir   func() (string, error) // holds the job database
-	secrets    secret.Store
-	registry   func() *registry.Registry
-	tz         *time.Location
-	transfer   transfer.Options // base options; config fills in the rest
+	logDir     func() (string, error) // holds the daemon's log
+	runDir     func() (string, error) // holds the daemon's socket; "" if the platform has none
+	tempDir    string                 // holds the fallback socket directory; default /tmp
+	// spawnDaemon starts "<program> args..." in the background, detached from this
+	// process.
+	spawnDaemon func(args []string) error
+	protoMajor  int32 // protocol major version, if not this build's; for tests
+	secrets     secret.Store
+	registry    func() *registry.Registry
+	tz          *time.Location
+	transfer    transfer.Options // base options; config fills in the rest
 }
 
 // Main runs the command line with the process arguments and exits. An interrupt cancels
@@ -115,7 +130,16 @@ func processEnv(stdout, stderr io.Writer) *env {
 			d, err := paths.Resolve()
 			return d.State, err
 		},
-		secrets: secret.System{Getenv: os.Getenv},
+		logDir: func() (string, error) {
+			d, err := paths.Resolve()
+			return d.Log, err
+		},
+		runDir: func() (string, error) {
+			d, err := paths.Resolve()
+			return d.Run, err
+		},
+		spawnDaemon: spawnProcess,
+		secrets:     secret.System{Getenv: os.Getenv},
 		registry: func() *registry.Registry {
 			r := registry.New()
 			r.Register("file", local.Factory)
@@ -141,6 +165,9 @@ func runEnv(ctx context.Context, name string, args []string, e *env) int {
 		return exitOK
 	}
 	a.status.clear()
+	if code, ok := errors.AsType[exitError](err); ok {
+		return int(code)
+	}
 	fmt.Fprintf(e.stderr, "%s: %v\n", name, err)
 	switch {
 	case errors.As(err, new(usageError)):
@@ -157,6 +184,9 @@ type globalOptions struct {
 	json        bool
 	interactive bool
 	config      string
+	daemon      string
+	waitTimeout time.Duration
+	detach      bool // for the command, where it has --detach
 }
 
 // app holds one invocation's state.
@@ -166,7 +196,10 @@ type app struct {
 	opts      globalOptions
 	level     slog.Level
 	cfg       *config.Config
-	eng       *engine.Engine
+	eng       engine.API     // local or rpc
+	local     *engine.Engine // the in-process engine, if used
+	rpc       *client.Client // the daemon connection, if used
+	spawnOK   bool           // the command may start the daemon
 	jobs      *jobdb.DB
 	status    statusLine
 	lines     chan lineResult // stdin lines, once a prompt has read any
@@ -187,7 +220,8 @@ func (a *app) rootCmd() *cobra.Command {
 			}
 			return nil
 		},
-		PersistentPreRunE: func(*cobra.Command, []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			a.spawnOK = cmd.Annotations["jobs"] == "true"
 			level, err := logging.ParseLevel(a.opts.logLevel)
 			if err != nil {
 				return usageError{err}
@@ -207,16 +241,23 @@ func (a *app) rootCmd() *cobra.Command {
 	f.BoolVar(&a.opts.json, "json", false, "write machine-readable JSON to stdout")
 	f.BoolVar(&a.opts.interactive, "interactive", false, "ask questions on the terminal when stdin is one")
 	f.StringVar(&a.opts.config, "config", "", "config file (default "+filepath.Join("<config dir>", config.FileName)+")")
+	f.StringVar(&a.opts.daemon, "daemon", "", "run jobs in the daemon: auto, off, or required (default $"+daemonEnv+" or daemon.mode)")
+	f.DurationVar(&a.opts.waitTimeout, "wait-timeout", 0, "how long to wait for the daemon to start (default daemon.wait_timeout)")
 	a.status.w = a.stderr
 	a.status.enabled = a.stderrTTY
 
-	cmd.AddGroup(&cobra.Group{ID: "files", Title: "File commands:"}, &cobra.Group{ID: "config", Title: "Configuration:"})
+	cmd.AddGroup(&cobra.Group{ID: "files", Title: "File commands:"}, &cobra.Group{ID: "jobs", Title: "Jobs:"},
+		&cobra.Group{ID: "config", Title: "Configuration:"})
 	for _, c := range []*cobra.Command{
 		a.lsCmd(), a.statCmd(), a.catCmd(), a.mkdirCmd(),
 		a.cpCmd("cp"), a.mvCmd(), a.cpCmd("put"), a.cpCmd("get"), a.rmCmd(), a.syncCmd(),
-		a.actionsCmd(), a.actionCmd(), a.queueCmd(),
+		a.actionsCmd(), a.actionCmd(),
 	} {
 		c.GroupID = "files"
+		cmd.AddCommand(c)
+	}
+	for _, c := range []*cobra.Command{a.queueCmd(), a.daemonCmd()} {
+		c.GroupID = "jobs"
 		cmd.AddCommand(c)
 	}
 	sites := a.sitesCmd()
@@ -256,14 +297,33 @@ func (a *app) config() (*config.Config, error) {
 	return a.cfg, nil
 }
 
-// engine starts the in-process engine on first use.
-func (a *app) engine() (*engine.Engine, error) {
+// runsJobs marks a command that runs jobs, which starts the daemon when the mode allows;
+// other commands use it only if it is running.
+func runsJobs(cmd *cobra.Command) {
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations["jobs"] = "true"
+}
+
+// engine returns the engine on first use: the daemon if it is running or the command
+// runs jobs and the mode allows starting it, or else an in-process engine. Later calls
+// return the same one.
+func (a *app) engine(ctx context.Context) (engine.API, error) {
 	if a.eng != nil {
 		return a.eng, nil
 	}
 	cfg, err := a.config()
 	if err != nil {
 		return nil, err
+	}
+	c, err := a.connect(ctx, cfg, a.spawnOK)
+	if err != nil {
+		return nil, err
+	}
+	if c != nil {
+		a.rpc, a.eng = c, c
+		return c, nil
 	}
 	topts := a.transfer
 	topts.Workers = cfg.Transfer.Concurrency
@@ -279,19 +339,25 @@ func (a *app) engine() (*engine.Engine, error) {
 		topts.Logger = slog.Default()
 	}
 	topts.Store = a.openJobs()
-	a.eng = engine.New(engine.Options{
+	a.local = engine.New(engine.Options{
 		Registry:     a.registry(),
 		Resolve:      engine.Sites(cfg.SiteConfigs()),
 		ConnsPerSite: cfg.Transfer.PerSiteConcurrency,
 		Transfer:     topts,
 	})
+	a.eng = a.local
 	return a.eng, nil
 }
 
 func (a *app) close() {
-	if a.eng != nil {
-		if err := a.eng.Close(); err != nil {
+	if a.local != nil {
+		if err := a.local.Close(); err != nil {
 			slog.Warn("closing engine", "err", err)
+		}
+	}
+	if a.rpc != nil {
+		if err := a.rpc.Close(); err != nil {
+			slog.Debug("closing daemon connection", "err", err)
 		}
 	}
 	if a.jobs != nil {
@@ -330,9 +396,9 @@ func (a *app) location(s string) (vfs.Location, error) {
 	return l, nil
 }
 
-// fs returns the backend for l's site.
+// fs returns the backend for l's site, through the daemon if one is running.
 func (a *app) fs(ctx context.Context, l vfs.Location) (vfs.FS, error) {
-	e, err := a.engine()
+	e, err := a.engine(ctx)
 	if err != nil {
 		return nil, err
 	}

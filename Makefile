@@ -1,8 +1,10 @@
 MODULE := samuelks.com/switchyard
 GOIMPORTS := go tool goimports -local $(MODULE)
-GOFILES = $(shell find . -name '*.go' -not -path './.git/*')
+# Generated protobuf code is left as buf writes it; CI checks it matches.
+GOFILES = $(shell find . -name '*.go' -not -name '*.pb.go' -not -path './.git/*')
+BUF := go run github.com/bufbuild/buf/cmd/buf@v1.76.0
 
-.PHONY: all build test lint fmt fix check
+.PHONY: all build test lint fmt fix check generate proto-lint
 
 all: fmt fix lint test build
 
@@ -26,3 +28,10 @@ check:
 	@out="$$($(GOIMPORTS) -l $(GOFILES))"; \
 	if [ -n "$$out" ]; then echo "goimports needed:"; echo "$$out"; exit 1; fi
 	go fix -diff ./...
+
+# generate regenerates internal/rpc/pb from proto/.
+generate:
+	$(BUF) generate
+
+proto-lint:
+	$(BUF) lint

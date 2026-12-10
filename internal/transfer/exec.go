@@ -319,12 +319,12 @@ func remove(ctx context.Context, fsys vfs.FS, t *task) error {
 
 // setAttrs copies mtime and mode from src where the backend supports it.
 func (j *job) setAttrs(ctx context.Context, dst vfs.FS, p string, src vfs.Entry) error {
-	if c, ok := dst.(vfs.Chmoder); ok && !j.spec.NoMode && src.Mode.Perm() != 0 {
+	if c, ok := vfs.As[vfs.Chmoder](dst); ok && !j.spec.NoMode && src.Mode.Perm() != 0 {
 		if err := c.Chmod(ctx, p, src.Mode.Perm()); err != nil && !errors.Is(err, vfs.ErrNotSupported) {
 			return err
 		}
 	}
-	if c, ok := dst.(vfs.Chtimeser); ok && !j.spec.NoModTime && !src.ModTime.IsZero() {
+	if c, ok := vfs.As[vfs.Chtimeser](dst); ok && !j.spec.NoModTime && !src.ModTime.IsZero() {
 		if err := c.Chtimes(ctx, p, src.ModTime); err != nil && !errors.Is(err, vfs.ErrNotSupported) {
 			return err
 		}
@@ -443,7 +443,7 @@ func (j *job) complete(t *task, de vfs.Entry) bool {
 // rename, or server-side when the destination can copy from the source.
 func (j *job) write(ctx context.Context, c *taskConns, t *task, res resolution) error {
 	dstPath, overwrite := res.path, res.action == actOverwrite
-	if cp, ok := c.dst.(vfs.Copier); ok && cp.CanCopyFrom(c.src) {
+	if cp, ok := vfs.As[vfs.Copier](c.dst); ok && cp.CanCopyFrom(c.src) {
 		if err := j.recordStart(t, res, ""); err != nil {
 			return err
 		}
@@ -453,7 +453,7 @@ func (j *job) write(ctx context.Context, c *taskConns, t *task, res resolution) 
 		j.setBytes(t, t.size)
 		return j.setAttrs(ctx, c.dst, dstPath, t.src)
 	}
-	renamer, ok := c.dst.(vfs.Renamer)
+	renamer, ok := vfs.As[vfs.Renamer](c.dst)
 	if !ok {
 		if err := j.recordStart(t, res, ""); err != nil {
 			return err
@@ -568,7 +568,7 @@ func sameHash(ctx context.Context, a vfs.FS, ap string, b vfs.FS, bp string) (bo
 // either side computes, else SHA-256 read through the client.
 func negotiateHash(a, b vfs.FS) vfs.HashAlgo {
 	algos := func(f vfs.FS) ([]vfs.HashAlgo, vfs.HashCost) {
-		if h, ok := f.(vfs.Hasher); ok {
+		if h, ok := vfs.As[vfs.Hasher](f); ok {
 			return h.HashAlgos(), h.HashCost()
 		}
 		return nil, vfs.CostRead
@@ -623,8 +623,8 @@ func verifyCopy(ctx context.Context, c *taskConns, srcPath, dstPath string) erro
 	if se.Size != de.Size {
 		return fmt.Errorf("verify %s: destination has %d bytes, source %d", dstPath, de.Size, se.Size)
 	}
-	sh, ok1 := c.src.(vfs.Hasher)
-	dh, ok2 := c.dst.(vfs.Hasher)
+	sh, ok1 := vfs.As[vfs.Hasher](c.src)
+	dh, ok2 := vfs.As[vfs.Hasher](c.dst)
 	if !ok1 || !ok2 || sh.HashCost() == vfs.CostRead || dh.HashCost() == vfs.CostRead {
 		return nil
 	}
@@ -653,7 +653,7 @@ func verifyCopy(ctx context.Context, c *taskConns, srcPath, dstPath string) erro
 func (j *job) symlink(ctx context.Context, c *taskConns, t *task) error {
 	target := t.src.Target
 	if target == "" {
-		rl, ok := c.src.(vfs.Readlinker)
+		rl, ok := vfs.As[vfs.Readlinker](c.src)
 		if !ok {
 			return vfs.PathError("readlink", t.srcPath, vfs.ErrNotSupported)
 		}
@@ -832,7 +832,7 @@ func (j *job) trash(ctx context.Context, fsys vfs.FS, t *task) error {
 	if _, err := fsys.Stat(ctx, t.srcPath); errors.Is(err, vfs.ErrNotExist) {
 		return nil // gone already, perhaps trashed by an earlier run
 	}
-	if tr, ok := fsys.(vfs.Trasher); ok {
+	if tr, ok := vfs.As[vfs.Trasher](fsys); ok {
 		can, err := tr.CanTrash(ctx, t.srcPath)
 		if err != nil {
 			return err // unknown is not "no": fail and retry like any error

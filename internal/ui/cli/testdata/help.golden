@@ -15,10 +15,13 @@ File commands:
   mkdir       Create directories
   mv          Move or rename files and directories
   put         Copy local files to a location
-  queue       List, resume, and cancel jobs
   rm          Move entries to the trash, or delete them
   stat        Show an entry's details
   sync        Make a directory match another
+
+Jobs:
+  daemon      Run, start, stop, or check the background daemon
+  queue       List, follow, pause, resume, and cancel jobs
 
 Configuration:
   sites       Manage configured sites
@@ -28,12 +31,14 @@ Additional Commands:
   help        Help about any command
 
 Flags:
-      --config string      config file (default <config dir>/config.toml)
-  -h, --help               help for yard
-      --interactive        ask questions on the terminal when stdin is one
-      --json               write machine-readable JSON to stdout
-      --log-level string   log level: debug, info, warn, or error (default "warn")
-  -v, --version            version for yard
+      --config string           config file (default <config dir>/config.toml)
+      --daemon string           run jobs in the daemon: auto, off, or required (default $SWITCHYARD_DAEMON or daemon.mode)
+  -h, --help                    help for yard
+      --interactive             ask questions on the terminal when stdin is one
+      --json                    write machine-readable JSON to stdout
+      --log-level string        log level: debug, info, warn, or error (default "warn")
+  -v, --version                 version for yard
+      --wait-timeout duration   how long to wait for the daemon to start (default daemon.wait_timeout)
 
 Use "yard [command] --help" for more information about a command.
 
@@ -45,6 +50,7 @@ Usage:
   yard cp [flags] <source>... <destination>
 
 Flags:
+      --detach               leave the job to the daemon and print its ID instead of waiting
   -h, --help                 help for cp
       --on-conflict string   when the destination exists: ask, overwrite, skip, skip-same, newer, rename, continue, or fail
                              (default ask with --interactive, otherwise fail)
@@ -52,10 +58,12 @@ Flags:
       --symlinks string      symbolic links: preserve, follow, or skip (default preserve where the destination supports links)
 
 Global Flags:
-      --config string      config file (default <config dir>/config.toml)
-      --interactive        ask questions on the terminal when stdin is one
-      --json               write machine-readable JSON to stdout
-      --log-level string   log level: debug, info, warn, or error (default "warn")
+      --config string           config file (default <config dir>/config.toml)
+      --daemon string           run jobs in the daemon: auto, off, or required (default $SWITCHYARD_DAEMON or daemon.mode)
+      --interactive             ask questions on the terminal when stdin is one
+      --json                    write machine-readable JSON to stdout
+      --log-level string        log level: debug, info, warn, or error (default "warn")
+      --wait-timeout duration   how long to wait for the daemon to start (default daemon.wait_timeout)
 
 $ yard 
 yard is a multi-backend file manager.
@@ -74,10 +82,13 @@ File commands:
   mkdir       Create directories
   mv          Move or rename files and directories
   put         Copy local files to a location
-  queue       List, resume, and cancel jobs
   rm          Move entries to the trash, or delete them
   stat        Show an entry's details
   sync        Make a directory match another
+
+Jobs:
+  daemon      Run, start, stop, or check the background daemon
+  queue       List, follow, pause, resume, and cancel jobs
 
 Configuration:
   sites       Manage configured sites
@@ -87,12 +98,14 @@ Additional Commands:
   help        Help about any command
 
 Flags:
-      --config string      config file (default <config dir>/config.toml)
-  -h, --help               help for yard
-      --interactive        ask questions on the terminal when stdin is one
-      --json               write machine-readable JSON to stdout
-      --log-level string   log level: debug, info, warn, or error (default "warn")
-  -v, --version            version for yard
+      --config string           config file (default <config dir>/config.toml)
+      --daemon string           run jobs in the daemon: auto, off, or required (default $SWITCHYARD_DAEMON or daemon.mode)
+  -h, --help                    help for yard
+      --interactive             ask questions on the terminal when stdin is one
+      --json                    write machine-readable JSON to stdout
+      --log-level string        log level: debug, info, warn, or error (default "warn")
+  -v, --version                 version for yard
+      --wait-timeout duration   how long to wait for the daemon to start (default daemon.wait_timeout)
 
 Use "yard [command] --help" for more information about a command.
 

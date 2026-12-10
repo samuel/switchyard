@@ -1,0 +1,63 @@
+edition = "2023";
+
+package switchyard.v1;
+
+import "switchyard/v1/vfs.proto";
+
+option features.field_presence = IMPLICIT;
+// File names and paths are bytes on some systems, so strings needn't be valid UTF-8.
+option features.utf8_validation = NONE;
+option go_package = "samuelks.com/switchyard/internal/rpc/pb;pb";
+
+enum ActionScope {
+  ACTION_SCOPE_UNSPECIFIED = 0;
+  ACTION_SCOPE_ENTRIES = 1;
+  ACTION_SCOPE_DIRECTORY = 2;
+  ACTION_SCOPE_BACKEND = 3;
+}
+
+message ActionSpec {
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  ActionScope scope = 4;
+  int32 min_entries = 5;
+  int32 max_entries = 6;
+  repeated ParamSpec params = 7;
+  bool destructive = 8;
+}
+
+message ActionRequest {
+  string id = 1;
+  string dir = 2;
+  repeated string paths = 3;
+  map<string, string> params = 4;
+  // Values of secret params. Secrets travel only in requests.
+  map<string, string> secrets = 5;
+}
+
+message ActionProgress {
+  string message = 1;
+  int64 done = 2;
+  int64 total = 3;
+}
+
+// DownloadSource is data an action makes available. The URL and headers are secrets, so
+// they travel only in requests: in responses the daemon keeps them and sends a handle,
+// which a JobSpec passes back in place of the URL.
+message DownloadSource {
+  string url = 1;
+  map<string, string> headers = 2;
+  string name = 3;
+  int64 size = 4;
+  bool ranged = 5;
+  string renew_token = 6;
+  string handle = 7;
+}
+
+message ActionResult {
+  string message = 1;
+  repeated string refresh = 2;
+  DownloadSource download = 3;
+  Location open = 4;
+}

@@ -32,6 +32,7 @@ type Store struct {
 	root   *node
 	nextID uint64
 	trash  []trashItem
+	watch  watchers
 }
 
 type node struct {
@@ -255,8 +256,8 @@ func (f *FS) snapshot(p string) ([]vfs.Entry, error) {
 	return entries, nil
 }
 
-// Mkdir implements vfs.FS.
-func (f *FS) Mkdir(ctx context.Context, p string) error {
+// mkdir does the work of its exported counterpart.FS.
+func (f *FS) mkdir(ctx context.Context, p string) error {
 	if err := f.begin(ctx, "mkdir", p); err != nil {
 		return err
 	}
@@ -277,8 +278,8 @@ func (f *FS) Mkdir(ctx context.Context, p string) error {
 	return nil
 }
 
-// Remove implements vfs.FS.
-func (f *FS) Remove(ctx context.Context, p string) error {
+// remove does the work of its exported counterpart.FS.
+func (f *FS) remove(ctx context.Context, p string) error {
 	if err := f.begin(ctx, "remove", p); err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"samuelks.com/switchyard/internal/secret"
+	"samuelks.com/switchyard/internal/vfs"
 	"samuelks.com/switchyard/internal/vfs/registry"
 )
 
@@ -39,6 +40,12 @@ var stateNames = []string{
 }
 
 func (s State) String() string { return enumName(stateNames, s) }
+
+// Active reports whether a job in state s is working or waiting to: queued, planning,
+// running, or needing input.
+func (s State) Active() bool {
+	return s <= StateRunning || s == StateNeedsInput
+}
 
 // Done reports whether s is final.
 func (s State) Done() bool {
@@ -102,6 +109,12 @@ type JobState struct {
 	Finished  time.Time
 }
 
+// Active reports whether the job is working or waiting to, as opposed to finished,
+// paused, or stopped until resumed.
+func (s JobState) Active() bool {
+	return s.State.Active() && !s.Resumable
+}
+
 // PlanEntry is one step of a dry run.
 type PlanEntry struct {
 	Op   string // "copy", "update", "mkdir", "symlink", "delete", or "trash"
@@ -147,6 +160,7 @@ type Event struct {
 	Job          *JobState      // a job changed state or made progress
 	Prompt       *PromptRequest // a question needs an answer
 	PromptClosed PromptID       // a prompt was answered or withdrawn
+	DirChanged   *vfs.Location  // a directory's listing changed
 }
 
 // EventFilter selects events for a subscriber.
@@ -155,6 +169,10 @@ type EventFilter struct {
 	// Prompts means the subscriber answers prompts. Prompts go out only while such a
 	// subscriber exists; otherwise they fail with registry.ErrNoAnswer.
 	Prompts bool
+	// Dirs are directories whose changes the subscriber hears about.
+	Dirs []vfs.Location
+	// NoJobs leaves out job events.
+	NoJobs bool
 }
 
 func (f EventFilter) matches(id JobID) bool {

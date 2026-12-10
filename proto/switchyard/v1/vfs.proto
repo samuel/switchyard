@@ -1,0 +1,131 @@
+edition = "2023";
+
+package switchyard.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option features.field_presence = IMPLICIT;
+// File names and paths are bytes on some systems, so strings needn't be valid UTF-8.
+option features.utf8_validation = NONE;
+option go_package = "samuelks.com/switchyard/internal/rpc/pb;pb";
+
+// Location is a path on a site: a configured site name or an ad-hoc URI.
+message Location {
+  string site = 1;
+  string path = 2;
+}
+
+enum EntryType {
+  ENTRY_TYPE_UNSPECIFIED = 0;
+  ENTRY_TYPE_FILE = 1;
+  ENTRY_TYPE_DIR = 2;
+  ENTRY_TYPE_SYMLINK = 3;
+  ENTRY_TYPE_DEVICE = 4;
+  ENTRY_TYPE_OTHER = 5;
+}
+
+message Entry {
+  string name = 1;
+  string path = 2;
+  EntryType type = 3;
+  int64 size = 4; // -1 when unknown
+  google.protobuf.Timestamp mod_time = 5; // unset when unknown
+  uint32 mode = 6; // Go fs.FileMode bits
+  string target = 7;
+  string owner = 8;
+  string group = 9;
+  string id = 10;
+  map<string, string> meta = 11;
+}
+
+enum ListCachePolicy {
+  LIST_CACHE_POLICY_UNSPECIFIED = 0;
+  LIST_CACHE_POLICY_DEFAULT = 1;
+  LIST_CACHE_POLICY_NONE = 2;
+  LIST_CACHE_POLICY_AGGRESSIVE = 3;
+}
+
+message Caps {
+  int32 max_conns = 1;
+  ListCachePolicy list_cache = 2;
+  bool case_insensitive = 3;
+  bool normalization_insensitive = 4;
+  bool preserves_mod_time = 5;
+  bool atomic_rename = 6;
+  bool open_offset = 7;
+  bool create_offset = 8;
+  int32 max_path_len = 9;
+  int32 max_name_len = 10;
+}
+
+message Info {
+  string scheme = 1;
+  string name = 2;
+  string home = 3;
+  Caps caps = 4;
+}
+
+message TrashInfo {
+  string label = 1;
+  bool restorable = 2;
+}
+
+enum HashCost {
+  HASH_COST_UNSPECIFIED = 0;
+  HASH_COST_STORED = 1;
+  HASH_COST_REMOTE = 2;
+  HASH_COST_READ = 3;
+}
+
+enum ParamKind {
+  PARAM_KIND_UNSPECIFIED = 0;
+  PARAM_KIND_STRING = 1;
+  PARAM_KIND_BOOL = 2;
+  PARAM_KIND_INT = 3;
+  PARAM_KIND_ENUM = 4;
+  PARAM_KIND_SECRET = 5;
+  PARAM_KIND_DURATION = 6;
+}
+
+message ParamSpec {
+  string key = 1;
+  string label = 2;
+  ParamKind kind = 3;
+  repeated string choices = 4;
+  string default = 5;
+  bool required = 6;
+  string help = 7;
+}
+
+// ErrorKind names a sentinel error. An error can match several.
+enum ErrorKind {
+  ERROR_KIND_UNSPECIFIED = 0;
+  ERROR_KIND_NOT_EXIST = 1;
+  ERROR_KIND_EXIST = 2;
+  ERROR_KIND_PERMISSION = 3;
+  ERROR_KIND_INVALID = 4;
+  ERROR_KIND_CLOSED = 5;
+  ERROR_KIND_NOT_SUPPORTED = 6;
+  ERROR_KIND_NOT_EMPTY = 7;
+  ERROR_KIND_NOT_DIR = 8;
+  ERROR_KIND_IS_DIR = 9;
+  ERROR_KIND_LINK_LOOP = 10;
+  ERROR_KIND_AUTH = 11;
+  ERROR_KIND_CONNECTION = 12;
+  ERROR_KIND_QUOTA = 13;
+  ERROR_KIND_CANCELED = 14;
+  ERROR_KIND_DEADLINE = 15;
+  ERROR_KIND_UNKNOWN_JOB = 16;
+  ERROR_KIND_NEEDS_INPUT = 17;
+  ERROR_KIND_NO_ANSWER = 18;
+  ERROR_KIND_ENGINE_CLOSED = 19;
+}
+
+// Error travels as a detail of a gRPC status. When op is set the error was an
+// fs.PathError and message is its inner error's text.
+message Error {
+  repeated ErrorKind kinds = 1;
+  string op = 2;
+  string path = 3;
+  string message = 4;
+}

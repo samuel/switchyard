@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,6 +44,7 @@ type harness struct {
 	secrets *secret.Memory
 	extra   map[string]registry.Factory
 	tweak   func(*env)
+	latency atomic.Int64 // added to mem operations, in nanoseconds
 
 	mu     sync.Mutex
 	golden strings.Builder
@@ -90,8 +92,13 @@ func (h *harness) env(stdin string, tty bool) *env {
 		readSecret: func() (string, error) {
 			return "s3cret", nil
 		},
-		getenv: func(string) string { return "" },
-		cwd:    filepath.Join(h.dir, "work"),
+		getenv: func(k string) string {
+			if k == daemonEnv {
+				return modeOff // tests that use the daemon say so
+			}
+			return ""
+		},
+		cwd: filepath.Join(h.dir, "work"),
 		configDir: func() (string, error) {
 			return filepath.Join(h.dir, "config"), nil
 		},
@@ -105,7 +112,12 @@ func (h *harness) env(stdin string, tty bool) *env {
 				return local.New(local.Options{TrashDir: filepath.Join(h.dir, "trash")}), nil
 			})
 			r.Register("mem", func(context.Context, registry.SiteConfig, registry.Prompter) (vfs.FS, error) {
-				return h.store.NewFS(), nil
+				fsys := h.store.NewFS()
+				fsys.SetFaults(mem.Faults{Inject: func(string, string, int64) error {
+					time.Sleep(time.Duration(h.latency.Load()))
+					return nil
+				}})
+				return fsys, nil
 			})
 			r.Register("notrash", func(context.Context, registry.SiteConfig, registry.Prompter) (vfs.FS, error) {
 				return coreOnly{h.store.NewFS()}, nil

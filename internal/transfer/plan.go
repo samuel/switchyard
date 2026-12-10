@@ -96,7 +96,7 @@ func (j *job) symlinkMode(dst vfs.FS) SymlinkMode {
 	if j.spec.Symlinks != SymlinksDefault {
 		return j.spec.Symlinks
 	}
-	if _, ok := dst.(vfs.Symlinker); ok {
+	if _, ok := vfs.As[vfs.Symlinker](dst); ok {
 		return SymlinksPreserve
 	}
 	return SymlinksFollow
@@ -142,7 +142,7 @@ func (j *job) planTransfer(conns *connSet) error {
 			j: j, src: src, dst: dst, srcSite: loc.Site, dstSite: j.spec.Dest.Site,
 			symlinks: mode, move: j.spec.Kind == KindMove, fold: fold, loops: &vfs.LoopDetector{},
 		}
-		if _, ok := src.(vfs.Renamer); ok && p.move && loc.Site == j.spec.Dest.Site {
+		if _, ok := vfs.As[vfs.Renamer](src); ok && p.move && loc.Site == j.spec.Dest.Site {
 			p.rename = true
 		}
 		e, err := src.Stat(ctx, loc.Path)
@@ -183,7 +183,7 @@ func (p *planner) entry(ctx context.Context, srcPath string, e vfs.Entry, dstDir
 		case SymlinksSkip:
 			return
 		case SymlinksPreserve:
-			if _, ok := p.dst.(vfs.Symlinker); !ok {
+			if _, ok := vfs.As[vfs.Symlinker](p.dst); !ok {
 				j.planError(opSymlink, srcPath, vfs.PathError("symlink", srcPath, vfs.ErrNotSupported), false)
 				return
 			}

@@ -1,0 +1,353 @@
+edition = "2023";
+
+package switchyard.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "switchyard/v1/action.proto";
+import "switchyard/v1/engine.proto";
+import "switchyard/v1/vfs.proto";
+
+option features.field_presence = IMPLICIT;
+// File names and paths are bytes on some systems, so strings needn't be valid UTF-8.
+option features.utf8_validation = NONE;
+option go_package = "samuelks.com/switchyard/internal/rpc/pb;pb";
+
+// DaemonService manages the daemon itself. Clients call Hello first.
+service DaemonService {
+  // Hello exchanges protocol versions and feature flags.
+  rpc Hello(HelloRequest) returns (HelloResponse);
+  rpc Status(StatusRequest) returns (StatusResponse);
+  // Stop makes the daemon exit once its jobs are dealt with as the request says.
+  rpc Stop(StopRequest) returns (StopResponse);
+}
+
+message HelloRequest {
+  int32 protocol_major = 1;
+  int32 protocol_minor = 2;
+  repeated string features = 3;
+  string client = 4; // program name and version, for logs
+}
+
+message HelloResponse {
+  int32 protocol_major = 1;
+  int32 protocol_minor = 2;
+  repeated string features = 3;
+  string version = 4; // release version
+  int32 pid = 5;
+  int32 active_jobs = 6;
+}
+
+message StatusRequest {}
+
+message StatusResponse {
+  int32 pid = 1;
+  string version = 2;
+  int32 protocol_major = 3;
+  int32 protocol_minor = 4;
+  google.protobuf.Timestamp started = 5;
+  int32 clients = 6;
+  int32 active_jobs = 7;
+  string socket = 8;
+  google.protobuf.Duration idle_timeout = 9;
+}
+
+enum StopMode {
+  STOP_MODE_UNSPECIFIED = 0;
+  // Exit only when no job is active; fail otherwise.
+  STOP_MODE_IDLE = 1;
+  // Wait for active jobs to finish, then exit.
+  STOP_MODE_DRAIN = 2;
+  // Interrupt active jobs, which resume when a daemon starts again.
+  STOP_MODE_INTERRUPT = 3;
+  // Cancel active jobs.
+  STOP_MODE_CANCEL = 4;
+}
+
+message StopRequest {
+  StopMode mode = 1;
+}
+
+message StopResponse {}
+
+// EngineService is the transfer queue.
+service EngineService {
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  rpc Jobs(JobsRequest) returns (JobsResponse);
+  rpc Job(JobRequest) returns (JobResponse);
+  rpc Control(ControlRequest) returns (ControlResponse);
+  // Subscribe streams events until the client cancels.
+  rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
+  rpc AnswerPrompt(AnswerPromptRequest) returns (AnswerPromptResponse);
+}
+
+message SubmitRequest {
+  JobSpec spec = 1;
+}
+
+message SubmitResponse {
+  string id = 1;
+}
+
+message JobsRequest {}
+
+message JobsResponse {
+  repeated JobState jobs = 1;
+}
+
+message JobRequest {
+  string id = 1;
+}
+
+message JobResponse {
+  JobState job = 1;
+}
+
+message ControlRequest {
+  string id = 1;
+  JobOp op = 2;
+}
+
+message ControlResponse {}
+
+message SubscribeRequest {
+  EventFilter filter = 1;
+}
+
+message SubscribeResponse {
+  Event event = 1;
+}
+
+message AnswerPromptRequest {
+  string id = 1;
+  Answer answer = 2;
+}
+
+message AnswerPromptResponse {}
+
+// FileSystemService runs vfs operations on the daemon's pooled connection to a site.
+service FileSystemService {
+  // Describe connects to a site and returns what its backend is and supports.
+  rpc Describe(DescribeRequest) returns (DescribeResponse);
+  rpc Stat(StatRequest) returns (StatResponse);
+  rpc List(ListRequest) returns (stream ListResponse);
+  // Open sends an empty message once the file is open, then its data.
+  rpc Open(OpenRequest) returns (stream OpenResponse);
+  // Create answers once the writer is created and once it is committed or aborted.
+  rpc Create(stream CreateRequest) returns (stream CreateResponse);
+  rpc Mkdir(MkdirRequest) returns (MkdirResponse);
+  rpc Remove(RemoveRequest) returns (RemoveResponse);
+  rpc Rename(RenameRequest) returns (RenameResponse);
+  rpc CopyFrom(CopyFromRequest) returns (CopyFromResponse);
+  rpc RemoveAll(RemoveAllRequest) returns (RemoveAllResponse);
+  rpc CanTrash(CanTrashRequest) returns (CanTrashResponse);
+  rpc Trash(TrashRequest) returns (TrashResponse);
+  rpc Chmod(ChmodRequest) returns (ChmodResponse);
+  rpc Chown(ChownRequest) returns (ChownResponse);
+  rpc Chtimes(ChtimesRequest) returns (ChtimesResponse);
+  rpc Symlink(SymlinkRequest) returns (SymlinkResponse);
+  rpc Readlink(ReadlinkRequest) returns (ReadlinkResponse);
+  rpc Hash(HashRequest) returns (HashResponse);
+  rpc Applies(AppliesRequest) returns (AppliesResponse);
+  // RunAction streams progress, then the result.
+  rpc RunAction(RunActionRequest) returns (stream RunActionResponse);
+}
+
+message DescribeRequest {
+  string site = 1;
+}
+
+message DescribeResponse {
+  Info info = 1;
+  // Names of the capability interfaces the backend implements, such as "Renamer".
+  repeated string capabilities = 2;
+  repeated string hash_algos = 3;
+  HashCost hash_cost = 4;
+  TrashInfo trash_info = 5;
+  repeated ActionSpec actions = 6;
+}
+
+message StatRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message StatResponse {
+  Entry entry = 1;
+}
+
+message ListRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message ListResponse {
+  repeated Entry entries = 1;
+}
+
+message OpenRequest {
+  string site = 1;
+  string path = 2;
+  int64 offset = 3;
+  int64 length = 4;
+  map<string, string> extra = 5;
+  map<string, string> secrets = 6;
+}
+
+message OpenResponse {
+  bytes data = 1;
+}
+
+message CreateStart {
+  string site = 1;
+  string path = 2;
+  int64 offset = 3;
+  bool exclusive = 4;
+  int64 size = 5;
+  google.protobuf.Timestamp mod_time = 6;
+  uint32 mode = 7;
+  map<string, string> extra = 8;
+  map<string, string> secrets = 9;
+}
+
+// CreateRequest: the first message starts the write, data messages follow, and the last
+// one commits or aborts it.
+message CreateRequest {
+  oneof msg {
+    CreateStart start = 1;
+    bytes data = 2;
+    bool commit = 3;
+    bool abort = 4;
+  }
+}
+
+message CreateResponse {}
+
+message MkdirRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message MkdirResponse {}
+
+message RemoveRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message RemoveResponse {}
+
+message RenameRequest {
+  string site = 1;
+  string from = 2;
+  string to = 3;
+  bool overwrite = 4;
+}
+
+message RenameResponse {}
+
+// CopyFromRequest copies server-side within one site.
+message CopyFromRequest {
+  string site = 1;
+  string src_path = 2;
+  string dst_path = 3;
+}
+
+message CopyFromResponse {}
+
+message RemoveAllRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message RemoveAllResponse {}
+
+message CanTrashRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message CanTrashResponse {
+  bool ok = 1;
+}
+
+message TrashRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message TrashResponse {}
+
+message ChmodRequest {
+  string site = 1;
+  string path = 2;
+  uint32 mode = 3;
+}
+
+message ChmodResponse {}
+
+message ChownRequest {
+  string site = 1;
+  string path = 2;
+  string owner = 3;
+  string group = 4;
+}
+
+message ChownResponse {}
+
+message ChtimesRequest {
+  string site = 1;
+  string path = 2;
+  google.protobuf.Timestamp mtime = 3;
+}
+
+message ChtimesResponse {}
+
+message SymlinkRequest {
+  string site = 1;
+  string target = 2;
+  string link = 3;
+}
+
+message SymlinkResponse {}
+
+message ReadlinkRequest {
+  string site = 1;
+  string path = 2;
+}
+
+message ReadlinkResponse {
+  string target = 1;
+}
+
+message HashRequest {
+  string site = 1;
+  string path = 2;
+  string algo = 3;
+}
+
+message HashResponse {
+  bytes sum = 1;
+}
+
+message AppliesRequest {
+  string site = 1;
+  string id = 2;
+  repeated Entry selection = 3;
+}
+
+message AppliesResponse {
+  bool applies = 1;
+}
+
+message RunActionRequest {
+  string site = 1;
+  ActionRequest request = 2;
+}
+
+message RunActionResponse {
+  oneof msg {
+    ActionProgress progress = 1;
+    ActionResult result = 2;
+  }
+}

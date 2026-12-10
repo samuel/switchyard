@@ -6,6 +6,7 @@ package action
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"samuelks.com/switchyard/internal/secret"
@@ -174,4 +175,23 @@ type DownloadSource struct {
 // is meaningful only to the backend that issued it.
 type DownloadRenewer interface {
 	RenewDownload(ctx context.Context, token string) (DownloadSource, error)
+}
+
+// Supports reports whether fsys has the capability interface named name, from this
+// package (Actioner, DownloadRenewer) or from vfs.
+func Supports(fsys vfs.FS, name string) bool {
+	switch name {
+	case "Actioner":
+		_, ok := vfs.As[Actioner](fsys)
+		return ok
+	case "DownloadRenewer":
+		_, ok := vfs.As[DownloadRenewer](fsys)
+		return ok
+	}
+	return vfs.Supports(fsys, name)
+}
+
+// CapabilityNames lists every capability interface by name, from vfs and this package.
+func CapabilityNames() []string {
+	return append(slices.Clone(vfs.CapabilityNames), "Actioner", "DownloadRenewer")
 }

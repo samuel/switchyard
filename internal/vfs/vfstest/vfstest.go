@@ -62,7 +62,7 @@ func Run(t *testing.T, opts Options) {
 // implements returns a skip function for tests of capability T.
 func implements[T any](name string) func(vfs.FS) string {
 	return func(fsys vfs.FS) string {
-		if _, ok := fsys.(T); !ok {
+		if _, ok := vfs.As[T](fsys); !ok {
 			return "backend does not implement " + name
 		}
 		return ""

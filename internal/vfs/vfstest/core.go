@@ -179,7 +179,7 @@ func testCreateModTime(t *testing.T, h *harness) {
 }
 
 func testCreateMode(t *testing.T, h *harness) {
-	if _, ok := h.fs.(vfs.Chmoder); !ok {
+	if _, ok := vfs.As[vfs.Chmoder](h.fs); !ok {
 		t.Skip("backend has no permission bits")
 	}
 	p := h.path("f")

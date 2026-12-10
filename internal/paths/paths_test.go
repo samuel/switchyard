@@ -22,6 +22,7 @@ func TestResolve(t *testing.T) {
 				State:  j("/Users/me", "Library", "Application Support", "switchyard", "state"),
 				Log:    j("/Users/me", "Library", "Logs", "switchyard"),
 				Cache:  j("/Users/me", "Library", "Caches", "switchyard"),
+				Run:    j("/Users/me", "Library", "Application Support", "switchyard", "run"),
 			},
 		},
 		{
@@ -43,12 +44,14 @@ func TestResolve(t *testing.T) {
 				"XDG_CONFIG_HOME": "/xdg/config",
 				"XDG_STATE_HOME":  "/xdg/state",
 				"XDG_CACHE_HOME":  "/xdg/cache",
+				"XDG_RUNTIME_DIR": "/run/user/1000",
 			},
 			want: Dirs{
 				Config: j("/xdg/config", "switchyard"),
 				State:  j("/xdg/state", "switchyard"),
 				Log:    j("/xdg/state", "switchyard", "logs"),
 				Cache:  j("/xdg/cache", "switchyard"),
+				Run:    j("/run/user/1000", "switchyard"),
 			},
 		},
 		{

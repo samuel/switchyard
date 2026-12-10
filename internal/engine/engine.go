@@ -84,8 +84,9 @@ type Options struct {
 
 // Engine is the in-process API implementation.
 type Engine struct {
-	pool   *pool
-	runner *transfer.Runner
+	pool    *pool
+	runner  *transfer.Runner
+	watches *watches
 }
 
 var _ API = (*Engine)(nil)
@@ -103,11 +104,14 @@ func New(opts Options) *Engine {
 	opts.Transfer.Conns = e.pool
 	e.runner = transfer.New(opts.Transfer)
 	e.pool.prompter = e.runner.Prompter("")
+	e.pool.notify = e.runner.NotifyDir
+	e.watches = newWatches(e.pool, e.runner.NotifyDir, opts.Transfer.Logger)
 	return e
 }
 
 // Close stops every job and closes every connection.
 func (e *Engine) Close() error {
+	e.watches.close()
 	rerr := e.runner.Close()
 	perr := e.pool.close()
 	if rerr != nil {
@@ -153,9 +157,28 @@ func (e *Engine) Control(_ context.Context, id JobID, op JobOp) error {
 	return e.runner.Control(id, op)
 }
 
-// Subscribe implements API.
+// Subscribe implements API. Subscribing to directories watches them for outside changes
+// where the backend can.
 func (e *Engine) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Event, error] {
-	return e.runner.Subscribe(ctx, filter)
+	return func(yield func(Event, error) bool) {
+		release := e.watches.add(filter.Dirs)
+		defer release()
+		for ev, err := range e.runner.Subscribe(ctx, filter) {
+			if !yield(ev, err) {
+				return
+			}
+		}
+	}
+}
+
+// NotifyDir tells subscribers that a directory's listing changed.
+func (e *Engine) NotifyDir(dir vfs.Location) {
+	e.runner.NotifyDir(dir)
+}
+
+// Runner returns the engine's transfer runner.
+func (e *Engine) Runner() *transfer.Runner {
+	return e.runner
 }
 
 // AnswerPrompt implements API.

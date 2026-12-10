@@ -36,7 +36,7 @@ func (j *job) download(ctx context.Context, dst vfs.FS, t *task) error {
 
 	final := t.dstPath
 	res := resolution{action: actWrite, path: final}
-	renamer, canRename := dst.(vfs.Renamer)
+	renamer, canRename := vfs.As[vfs.Renamer](dst)
 	if rp, ok := replayed(t); ok {
 		res = rp
 		_, ferr := dst.Stat(ctx, rp.path)
@@ -184,7 +184,7 @@ func (j *job) renew(ctx context.Context, src *action.DownloadSource) error {
 		return err
 	}
 	defer release()
-	rn, ok := fsys.(action.DownloadRenewer)
+	rn, ok := vfs.As[action.DownloadRenewer](fsys)
 	if !ok {
 		return fmt.Errorf("download URL expired: %w", vfs.ErrNotSupported)
 	}

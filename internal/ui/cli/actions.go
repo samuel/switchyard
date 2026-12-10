@@ -21,7 +21,7 @@ func (a *app) actioner(ctx context.Context, l vfs.Location) (vfs.FS, action.Acti
 	if err != nil {
 		return nil, nil, err
 	}
-	act, ok := fsys.(action.Actioner)
+	act, ok := vfs.As[action.Actioner](fsys)
 	if !ok {
 		return nil, nil, fmt.Errorf("%s has no actions", display(l.Site))
 	}
@@ -198,6 +198,7 @@ and otherwise need --yes. A download the action produces is saved in --dest.`,
 	cmd.Flags().BoolVar(&yes, "yes", false, "run a destructive action without asking")
 	cmd.Flags().StringVar(&dest, "dest", ".", "local directory for a download the action produces")
 	cmd.Flags().StringVar(&onConflict, "on-conflict", "", "when the download's file exists (see cp)")
+	runsJobs(cmd) // an action may start a download
 	return cmd
 }
 
@@ -302,7 +303,7 @@ func (a *app) actionResult(ctx context.Context, site string, res action.Result, 
 		return usagef("--dest must be a local directory")
 	}
 	spec := transfer.Spec{Kind: transfer.KindDownload, Dest: dst, Download: res.Download, DownloadSite: site, Conflict: conflict}
-	e, err := a.engine()
+	e, err := a.engine(ctx)
 	if err != nil {
 		return err
 	}

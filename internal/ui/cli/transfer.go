@@ -53,6 +53,7 @@ sources are copied into it; otherwise the single source is copied to that name.`
 		cmd.Long = "Copy files and directories to local disk; cp with a local destination."
 	}
 	o.flags(cmd, true)
+	a.detachFlag(cmd)
 	return cmd
 }
 
@@ -69,6 +70,7 @@ copies, verifies the copy, and deletes the source permanently.`,
 		},
 	}
 	o.flags(cmd, false)
+	a.detachFlag(cmd)
 	return cmd
 }
 
@@ -237,6 +239,7 @@ decides: ask, permanent, or fail.`,
 	cmd.Flags().BoolVarP(&recursive, "recursive", "r", false, "remove directories and their contents")
 	cmd.Flags().BoolVar(&permanent, "permanent", false, "delete permanently instead of moving to the trash")
 	cmd.Flags().StringVar(&trashFallback, "trash-fallback", "", "where there is no trash: ask, permanent, or fail (default from the config)")
+	a.detachFlag(cmd)
 	return cmd
 }
 
@@ -263,16 +266,19 @@ func (a *app) trashFallback(changed bool, flag, configured string) (transfer.Tra
 	return f, nil
 }
 
-// submitAndWait runs a job to completion, showing progress on a terminal. An interrupt
-// stops the job so that queue resume can finish it.
+// submitAndWait runs a job to completion, showing progress on a terminal, or with
+// --detach leaves it to the daemon.
 func (a *app) submitAndWait(ctx context.Context, spec transfer.Spec) error {
-	e, err := a.engine()
+	e, err := a.submitter(ctx)
 	if err != nil {
 		return err
 	}
 	id, err := e.Submit(ctx, spec)
 	if err != nil {
 		return err
+	}
+	if a.opts.detach {
+		return a.detached(id)
 	}
 	st, err := a.wait(ctx, e, id)
 	if err != nil {
@@ -281,18 +287,85 @@ func (a *app) submitAndWait(ctx context.Context, spec transfer.Spec) error {
 	return a.report(st)
 }
 
-func (a *app) wait(ctx context.Context, e *engine.Engine, id transfer.JobID) (transfer.JobState, error) {
+// submitter returns the engine to submit a job to, which with --detach must be the
+// daemon.
+func (a *app) submitter(ctx context.Context) (engine.API, error) {
+	e, err := a.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if a.opts.detach && a.rpc == nil {
+		return nil, usagef("--detach needs the daemon (see --daemon)")
+	}
+	return e, nil
+}
+
+// detachFlag adds --detach to a command that runs a job.
+func (a *app) detachFlag(cmd *cobra.Command) {
+	runsJobs(cmd)
+	cmd.Flags().BoolVar(&a.opts.detach, "detach", false, "leave the job to the daemon and print its ID instead of waiting")
+}
+
+// detached reports a job left running in the daemon.
+func (a *app) detached(id transfer.JobID) error {
+	if a.opts.json {
+		return writeJSON(a.stdout, map[string]string{"id": string(id)})
+	}
+	fmt.Fprintln(a.stdout, id)
+	fmt.Fprintf(a.stderr, "Job %s is running in the daemon; follow it with '%s queue attach %s'\n", id, a.name, id)
+	return nil
+}
+
+// wait follows a job until it finishes or stops, showing progress on a terminal. An
+// interrupt cancels a job in the daemon, and stops an in-process one so that queue resume
+// can finish it. Attached to the daemon with --interactive, the job's questions are
+// asked here.
+func (a *app) wait(ctx context.Context, e engine.API, id transfer.JobID) (transfer.JobState, error) {
+	op, opName := transfer.OpInterrupt, "interrupt"
+	if a.rpc != nil {
+		op, opName = transfer.OpCancel, "cancel"
+	}
 	stop := context.AfterFunc(ctx, func() {
-		if err := e.Control(context.Background(), id, transfer.JobOp{Kind: transfer.OpInterrupt}); err != nil && !errors.Is(err, vfs.ErrInvalid) {
-			fmt.Fprintf(a.stderr, "%s: interrupt: %v\n", a.name, err)
+		if err := e.Control(context.Background(), id, transfer.JobOp{Kind: op}); err != nil && !errors.Is(err, vfs.ErrInvalid) {
+			fmt.Fprintf(a.stderr, "%s: %s: %v\n", a.name, opName, err)
 		}
 	})
 	defer stop()
-	st, err := engine.Wait(context.WithoutCancel(ctx), e, id, func(st transfer.JobState) {
-		a.status.set(progressLine(st), false)
-	})
-	a.status.clear()
-	return st, err
+	wctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	filter := transfer.EventFilter{Jobs: []transfer.JobID{id}, Prompts: a.rpc != nil && a.interactive()}
+	defer a.status.clear()
+	resumed := false
+	for ev, err := range e.Subscribe(wctx, filter) {
+		if err != nil {
+			return transfer.JobState{}, err
+		}
+		if p := ev.Prompt; p != nil {
+			ans, err := termPrompter{a}.Prompt(ctx, p.Prompt)
+			if err != nil {
+				continue // interrupted; the job is being canceled
+			}
+			if err := e.AnswerPrompt(wctx, p.ID, ans); err != nil {
+				fmt.Fprintf(a.stderr, "%s: answer: %v\n", a.name, err)
+			}
+			continue
+		}
+		if st := ev.Job; st != nil {
+			a.status.set(progressLine(*st), false)
+			if st.State == transfer.StateNeedsInput && st.Resumable && filter.Prompts && !resumed {
+				// It asked before this command could answer; now it can.
+				resumed = true
+				err := e.Control(wctx, id, transfer.JobOp{Kind: transfer.OpResume})
+				if err == nil || errors.Is(err, vfs.ErrInvalid) {
+					continue
+				}
+			}
+			if st.State.Done() || st.Resumable {
+				return *st, nil
+			}
+		}
+	}
+	return transfer.JobState{}, wctx.Err()
 }
 
 // progressLine describes a running job in one line.

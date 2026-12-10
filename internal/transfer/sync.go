@@ -191,7 +191,7 @@ func (s *syncer) entry(ctx context.Context, c, d vfs.Entry, have bool, dstDir st
 		case SymlinksSkip:
 			return
 		case SymlinksPreserve:
-			if _, ok := s.dst.(vfs.Symlinker); !ok {
+			if _, ok := vfs.As[vfs.Symlinker](s.dst); !ok {
 				j.planError(opSymlink, c.Path, vfs.PathError("symlink", c.Path, vfs.ErrNotSupported), false)
 				return
 			}

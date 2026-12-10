@@ -33,3 +33,26 @@ jobs:
       - name: Windows build
         if: matrix.os == 'ubuntu-latest'
         run: GOOS=windows go build ./...
+
+  proto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Lint
+        run: make proto-lint
+      - name: Generated code is current
+        run: make generate && git diff --exit-code internal/rpc/pb
+      - name: Breaking changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE:proto" 2>/dev/null; then
+            go run github.com/bufbuild/buf/cmd/buf@v1.76.0 breaking --against ".git#ref=$BASE"
+          else
+            echo "No schema at $BASE to compare against"
+          fi

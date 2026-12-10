@@ -23,8 +23,8 @@ var (
 	_ vfs.Hasher      = (*FS)(nil)
 )
 
-// Rename implements vfs.Renamer.
-func (f *FS) Rename(ctx context.Context, from, to string, opts vfs.RenameOptions) error {
+// rename does the work of its exported counterpart.Renamer.
+func (f *FS) rename(ctx context.Context, from, to string, opts vfs.RenameOptions) error {
 	if err := f.begin(ctx, "rename", from, to); err != nil {
 		return err
 	}
@@ -64,8 +64,8 @@ func (f *FS) CanCopyFrom(src vfs.FS) bool {
 	return ok && m.store == f.store
 }
 
-// CopyFrom implements vfs.Copier. The copy shares the source's immutable data.
-func (f *FS) CopyFrom(ctx context.Context, src vfs.FS, srcPath, dstPath string) error {
+// copyFrom implements vfs.Copier. The copy shares the source's immutable data.
+func (f *FS) copyFrom(ctx context.Context, src vfs.FS, srcPath, dstPath string) error {
 	if !f.CanCopyFrom(src) {
 		return vfs.PathError("copy", srcPath, vfs.ErrNotSupported)
 	}
@@ -102,8 +102,8 @@ func (f *FS) CopyFrom(ctx context.Context, src vfs.FS, srcPath, dstPath string) 
 	return nil
 }
 
-// RemoveAll implements vfs.RemoveAller.
-func (f *FS) RemoveAll(ctx context.Context, p string) error {
+// removeAll implements vfs.RemoveAller.
+func (f *FS) removeAll(ctx context.Context, p string) error {
 	if err := f.begin(ctx, "removeall", p); err != nil {
 		return err
 	}
@@ -138,8 +138,8 @@ func (f *FS) CanTrash(ctx context.Context, p string) (bool, error) {
 	return p != "/", nil
 }
 
-// Trash implements vfs.Trasher. Items can be restored with the mem.restore_trash action.
-func (f *FS) Trash(ctx context.Context, p string) error {
+// trash does the work of Trash. Items can be restored with the mem.restore_trash action.
+func (f *FS) trash(ctx context.Context, p string) error {
 	if err := f.begin(ctx, "trash", p); err != nil {
 		return err
 	}
@@ -195,16 +195,16 @@ func (f *FS) updateLocked(op, p string, fn func(n *node) error) error {
 	return pathErr(op, p, fn(n))
 }
 
-// Chmod implements vfs.Chmoder.
-func (f *FS) Chmod(ctx context.Context, p string, mode fs.FileMode) error {
+// chmod does the work of its exported counterpart.Chmoder.
+func (f *FS) chmod(ctx context.Context, p string, mode fs.FileMode) error {
 	return f.updateTarget(ctx, "chmod", p, func(n *node) error {
 		n.mode = mode.Perm()
 		return nil
 	})
 }
 
-// Chown implements vfs.Chowner.
-func (f *FS) Chown(ctx context.Context, p, owner, group string) error {
+// chown does the work of its exported counterpart.Chowner.
+func (f *FS) chown(ctx context.Context, p, owner, group string) error {
 	return f.updateTarget(ctx, "chown", p, func(n *node) error {
 		if owner != "" {
 			n.owner = owner
@@ -216,16 +216,16 @@ func (f *FS) Chown(ctx context.Context, p, owner, group string) error {
 	})
 }
 
-// Chtimes implements vfs.Chtimeser.
-func (f *FS) Chtimes(ctx context.Context, p string, mtime time.Time) error {
+// chtimes does the work of its exported counterpart.Chtimeser.
+func (f *FS) chtimes(ctx context.Context, p string, mtime time.Time) error {
 	return f.updateTarget(ctx, "chtimes", p, func(n *node) error {
 		n.modTime = mtime
 		return nil
 	})
 }
 
-// Symlink implements vfs.Symlinker.
-func (f *FS) Symlink(ctx context.Context, target, link string) error {
+// symlink does the work of its exported counterpart.Symlinker.
+func (f *FS) symlink(ctx context.Context, target, link string) error {
 	if err := f.begin(ctx, "symlink", link); err != nil {
 		return err
 	}

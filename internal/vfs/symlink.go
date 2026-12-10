@@ -20,7 +20,7 @@ func ResolveLinks(ctx context.Context, fsys FS, p string) (string, Entry, error)
 		}
 		target := e.Target
 		if target == "" {
-			rl, ok := fsys.(Readlinker)
+			rl, ok := As[Readlinker](fsys)
 			if !ok {
 				return "", Entry{}, PathError("readlink", cur, ErrNotSupported)
 			}

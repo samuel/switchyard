@@ -79,7 +79,7 @@ directory that couldn't be listed, nor when the source is empty or missing unles
 				DeleteMode: mode, TrashFallback: fallback, NoModTime: !cfg.Transfer.PreserveMtime,
 				Sync: &transfer.SyncOptions{Compare: cmp, Mirror: mirror, MaxDelete: maxDelete, AllowEmptySource: allowEmpty, DryRun: dryRun},
 			}
-			e, err := a.engine()
+			e, err := a.submitter(ctx)
 			if err != nil {
 				return err
 			}
@@ -87,16 +87,10 @@ directory that couldn't be listed, nor when the source is empty or missing unles
 			if err != nil {
 				return err
 			}
-			st, err := a.wait(ctx, e, id)
-			if err != nil {
-				return err
-			}
-			if dryRun && st.State == transfer.StateCompleted {
-				return a.showPlan(st)
-			}
-			return a.report(st)
+			return a.follow(ctx, e, id)
 		},
 	}
+	a.detachFlag(cmd)
 	f := cmd.Flags()
 	f.BoolVar(&mirror, "mirror", false, "also delete destination entries the source lacks")
 	f.IntVar(&maxDelete, "max-delete", 0, "with --mirror, fail without deleting anything if more entries would be deleted (0: no limit)")

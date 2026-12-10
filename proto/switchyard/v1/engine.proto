@@ -1,0 +1,233 @@
+edition = "2023";
+
+package switchyard.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "switchyard/v1/action.proto";
+import "switchyard/v1/vfs.proto";
+
+option features.field_presence = IMPLICIT;
+// File names and paths are bytes on some systems, so strings needn't be valid UTF-8.
+option features.utf8_validation = NONE;
+option go_package = "samuelks.com/switchyard/internal/rpc/pb;pb";
+
+enum JobKind {
+  JOB_KIND_UNSPECIFIED = 0;
+  JOB_KIND_COPY = 1;
+  JOB_KIND_MOVE = 2;
+  JOB_KIND_DELETE = 3;
+  JOB_KIND_DOWNLOAD = 4;
+  JOB_KIND_SYNC = 5;
+}
+
+enum ConflictPolicy {
+  CONFLICT_POLICY_UNSPECIFIED = 0;
+  CONFLICT_POLICY_FAIL = 1;
+  CONFLICT_POLICY_ASK = 2;
+  CONFLICT_POLICY_OVERWRITE = 3;
+  CONFLICT_POLICY_SKIP = 4;
+  CONFLICT_POLICY_SKIP_SAME = 5;
+  CONFLICT_POLICY_NEWER = 6;
+  CONFLICT_POLICY_RENAME = 7;
+  CONFLICT_POLICY_CONTINUE = 8;
+}
+
+enum SymlinkMode {
+  SYMLINK_MODE_UNSPECIFIED = 0;
+  SYMLINK_MODE_DEFAULT = 1;
+  SYMLINK_MODE_PRESERVE = 2;
+  SYMLINK_MODE_FOLLOW = 3;
+  SYMLINK_MODE_SKIP = 4;
+}
+
+enum DeleteMode {
+  DELETE_MODE_UNSPECIFIED = 0;
+  DELETE_MODE_TRASH = 1;
+  DELETE_MODE_PERMANENT = 2;
+}
+
+enum TrashFallback {
+  TRASH_FALLBACK_UNSPECIFIED = 0;
+  TRASH_FALLBACK_ASK = 1;
+  TRASH_FALLBACK_PERMANENT = 2;
+  TRASH_FALLBACK_FAIL = 3;
+}
+
+enum CompareMode {
+  COMPARE_MODE_UNSPECIFIED = 0;
+  COMPARE_MODE_SIZE_MTIME = 1;
+  COMPARE_MODE_HASH = 2;
+  COMPARE_MODE_SIZE = 3;
+}
+
+message Filters {
+  repeated string include = 1;
+  repeated string exclude = 2;
+  bool skip_hidden = 3;
+  int32 max_depth = 4;
+}
+
+message SyncOptions {
+  CompareMode compare = 1;
+  bool mirror = 2;
+  int32 max_delete = 3;
+  bool allow_empty_source = 4;
+  bool dry_run = 5;
+}
+
+message JobSpec {
+  JobKind kind = 1;
+  repeated Location sources = 2;
+  Location dest = 3;
+  string dest_name = 4;
+  ConflictPolicy conflict = 5;
+  SymlinkMode symlinks = 6;
+  Filters filters = 7;
+  DeleteMode delete_mode = 8;
+  TrashFallback trash_fallback = 9;
+  bool no_mod_time = 10;
+  bool no_mode = 11;
+  DownloadSource download = 12;
+  string download_site = 13;
+  SyncOptions sync = 14;
+  map<string, string> options = 15;
+  // Secret backend options; sent in requests only, never returned.
+  map<string, string> secrets = 16;
+  int32 priority = 17;
+}
+
+enum JobStateKind {
+  JOB_STATE_KIND_UNSPECIFIED = 0;
+  JOB_STATE_KIND_QUEUED = 1;
+  JOB_STATE_KIND_PLANNING = 2;
+  JOB_STATE_KIND_RUNNING = 3;
+  JOB_STATE_KIND_PAUSED = 4;
+  JOB_STATE_KIND_NEEDS_INPUT = 5;
+  JOB_STATE_KIND_INTERRUPTED = 6;
+  JOB_STATE_KIND_COMPLETED = 7;
+  JOB_STATE_KIND_FAILED = 8;
+  JOB_STATE_KIND_CANCELED = 9;
+}
+
+message CurrentTask {
+  uint64 id = 1;
+  string op = 2;
+  string path = 3;
+  int64 bytes = 4;
+  int64 size = 5;
+}
+
+message Progress {
+  int64 files = 1;
+  int64 files_total = 2;
+  int64 bytes = 3;
+  int64 bytes_total = 4;
+  int64 skipped = 5;
+  int64 failed = 6;
+  bool planning = 7;
+  double rate = 8;
+  google.protobuf.Duration eta = 9;
+  repeated CurrentTask current = 10;
+}
+
+message TaskError {
+  string op = 1;
+  string path = 2;
+  string err = 3;
+  int32 attempts = 4;
+  bool skipped = 5;
+  google.protobuf.Timestamp time = 6;
+}
+
+message PlanEntry {
+  string op = 1;
+  string path = 2;
+  int64 size = 3;
+}
+
+// JobState is a snapshot of a job. Its spec never carries secrets.
+message JobState {
+  string id = 1;
+  JobSpec spec = 2;
+  JobStateKind state = 3;
+  Progress progress = 4;
+  repeated TaskError errors = 5;
+  int32 error_count = 6;
+  string err = 7;
+  string input = 8;
+  bool resumable = 9;
+  repeated PlanEntry plan = 10;
+  int32 plan_total = 11;
+  google.protobuf.Timestamp created = 12;
+  google.protobuf.Timestamp started = 13;
+  google.protobuf.Timestamp finished = 14;
+}
+
+enum JobOpKind {
+  JOB_OP_KIND_UNSPECIFIED = 0;
+  JOB_OP_KIND_PAUSE = 1;
+  JOB_OP_KIND_RESUME = 2;
+  JOB_OP_KIND_CANCEL = 3;
+  JOB_OP_KIND_PRIORITY = 4;
+  JOB_OP_KIND_INTERRUPT = 5;
+}
+
+message JobOp {
+  JobOpKind kind = 1;
+  uint64 task = 2;
+  int32 priority = 3;
+  ConflictPolicy conflict = 4 [features.field_presence = EXPLICIT];
+  TrashFallback trash_fallback = 5 [features.field_presence = EXPLICIT];
+  map<string, string> secrets = 6;
+}
+
+enum PromptKind {
+  PROMPT_KIND_UNSPECIFIED = 0;
+  PROMPT_KIND_CONFIRM = 1;
+  PROMPT_KIND_CHOICE = 2;
+  PROMPT_KIND_TEXT = 3;
+  PROMPT_KIND_SECRET = 4;
+}
+
+message Prompt {
+  string key = 1;
+  PromptKind kind = 2;
+  string title = 3;
+  string message = 4;
+  repeated string choices = 5;
+  string default = 6;
+  bool allow_apply_to_all = 7;
+}
+
+message PromptRequest {
+  string id = 1;
+  string job = 2;
+  Prompt prompt = 3;
+}
+
+message Answer {
+  bool yes = 1;
+  string choice = 2;
+  string text = 3;
+  string secret = 4;
+  bool apply_to_all = 5;
+}
+
+message EventFilter {
+  repeated string jobs = 1;
+  // The subscriber answers prompts.
+  bool prompts = 2;
+  // Directories whose changes the subscriber hears about.
+  repeated Location dirs = 3;
+  // Leave out job events, for a subscriber that wants only prompts or directories.
+  bool no_jobs = 4;
+}
+
+message Event {
+  JobState job = 1;
+  PromptRequest prompt = 2;
+  string prompt_closed = 3;
+  // A directory's listing changed.
+  Location dir_changed = 4;
+}

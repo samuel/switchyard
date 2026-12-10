@@ -56,6 +56,9 @@ type Options struct {
 	// same process. Calls are serialized. Nil means such prompts fail with
 	// registry.ErrNoAnswer.
 	Prompter registry.Prompter
+	// ResumeForPrompts resumes jobs that stopped for want of a prompt answer when a
+	// subscriber that answers prompts arrives.
+	ResumeForPrompts bool
 
 	hooks hooks
 }
@@ -385,6 +388,7 @@ type subscriber struct {
 	mu     sync.Mutex
 	queue  []Event
 	jobIdx map[JobID]int
+	dirs   map[vfs.Location]bool // directory events queued
 	done   bool
 }
 
@@ -401,6 +405,15 @@ func (s *subscriber) push(ev Event) {
 		}
 		s.jobIdx[ev.Job.ID] = len(s.queue)
 	}
+	if d := ev.DirChanged; d != nil {
+		if s.dirs[*d] {
+			return
+		}
+		if s.dirs == nil {
+			s.dirs = make(map[vfs.Location]bool)
+		}
+		s.dirs[*d] = true
+	}
 	s.queue = append(s.queue, ev)
 	select {
 	case s.notify <- struct{}{}:
@@ -414,6 +427,7 @@ func (s *subscriber) take() ([]Event, bool) {
 	q := s.queue
 	s.queue = nil
 	clear(s.jobIdx)
+	clear(s.dirs)
 	return q, s.done
 }
 
@@ -430,14 +444,22 @@ func (s *subscriber) close() {
 // broadcastLocked sends ev to every matching subscriber.
 func (r *Runner) broadcastLocked(job JobID, ev Event) {
 	for s := range r.subs {
-		if !s.filter.matches(job) {
-			continue
+		switch {
+		case !s.filter.matches(job):
+		case ev.Prompt != nil && !s.filter.Prompts:
+		case ev.Job != nil && s.filter.NoJobs:
+		case ev.DirChanged != nil && !slices.Contains(s.filter.Dirs, *ev.DirChanged):
+		default:
+			s.push(ev)
 		}
-		if ev.Prompt != nil && !s.filter.Prompts {
-			continue
-		}
-		s.push(ev)
 	}
+}
+
+// NotifyDir tells subscribers watching dir that its listing changed.
+func (r *Runner) NotifyDir(dir vfs.Location) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.broadcastLocked("", Event{DirChanged: &dir})
 }
 
 // Subscribe streams events matching filter until ctx ends or the runner closes; the last
@@ -457,11 +479,12 @@ func (r *Runner) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Ev
 			r.prompters++
 		}
 		for _, j := range r.jobs {
-			if filter.matches(j.id) {
+			if filter.matches(j.id) && !filter.NoJobs {
 				st := j.snapshotLocked()
 				s.push(Event{Job: &st})
 			}
 		}
+		var waiting []JobID
 		if filter.Prompts {
 			for _, p := range r.prompts {
 				if filter.matches(p.req.Job) {
@@ -469,9 +492,21 @@ func (r *Runner) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Ev
 					s.push(Event{Prompt: &req})
 				}
 			}
+			if r.opts.ResumeForPrompts {
+				for _, j := range r.jobs {
+					if j.final && j.state == StateNeedsInput && filter.matches(j.id) {
+						waiting = append(waiting, j.id)
+					}
+				}
+			}
 		}
 		r.mu.Unlock()
 		defer r.unsubscribe(s)
+		for _, id := range waiting {
+			if err := r.Control(id, JobOp{Kind: OpResume}); err != nil {
+				r.opts.Logger.Info("job still needs input", "job", id, "err", err)
+			}
+		}
 
 		for {
 			events, done := s.take()

@@ -3,6 +3,8 @@ package vfs
 import (
 	"context"
 	"io/fs"
+	"iter"
+	"reflect"
 	"time"
 )
 
@@ -117,4 +119,69 @@ func (c HashCost) String() string {
 	default:
 		return "read"
 	}
+}
+
+// Selective is implemented by a backend that has the methods of capability interfaces it
+// may not support, such as a proxy whose support depends on the backend it forwards to.
+// Supports reports whether the capability interface with the given name ("Renamer",
+// "Actioner", ...) works.
+type Selective interface {
+	Supports(name string) bool
+}
+
+// As returns fsys as capability T, such as Renamer, if it has it. Use it rather than a
+// type assertion to discover capabilities, so Selective backends are honored.
+func As[T any](fsys FS) (T, bool) {
+	t, ok := fsys.(T)
+	if ok {
+		if s, sel := fsys.(Selective); sel && !s.Supports(reflect.TypeFor[T]().Name()) {
+			var zero T
+			return zero, false
+		}
+	}
+	return t, ok
+}
+
+// Watcher reports changes to directories, including ones made by other programs.
+type Watcher interface {
+	// Watch reports changes to the entries of directory p, each as p itself, until ctx
+	// ends or the watch fails; a failure is the last value. Changes close together may be
+	// reported once.
+	Watch(ctx context.Context, p string) iter.Seq2[string, error]
+}
+
+// CapabilityNames lists the capability interfaces of this package by name.
+var CapabilityNames = []string{
+	"Renamer", "Copier", "RemoveAller", "Trasher", "Chmoder", "Chowner", "Chtimeser",
+	"Symlinker", "Readlinker", "Hasher", "Watcher",
+}
+
+// Supports reports whether fsys has the capability interface of this package named name.
+func Supports(fsys FS, name string) bool {
+	var ok bool
+	switch name {
+	case "Renamer":
+		_, ok = As[Renamer](fsys)
+	case "Copier":
+		_, ok = As[Copier](fsys)
+	case "RemoveAller":
+		_, ok = As[RemoveAller](fsys)
+	case "Trasher":
+		_, ok = As[Trasher](fsys)
+	case "Chmoder":
+		_, ok = As[Chmoder](fsys)
+	case "Chowner":
+		_, ok = As[Chowner](fsys)
+	case "Chtimeser":
+		_, ok = As[Chtimeser](fsys)
+	case "Symlinker":
+		_, ok = As[Symlinker](fsys)
+	case "Readlinker":
+		_, ok = As[Readlinker](fsys)
+	case "Hasher":
+		_, ok = As[Hasher](fsys)
+	case "Watcher":
+		_, ok = As[Watcher](fsys)
+	}
+	return ok
 }

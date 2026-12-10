@@ -146,7 +146,7 @@ func (w *writer) Abort() error {
 	return nil
 }
 
-func (w *writer) Close() error {
+func (w *writer) close() error {
 	if w.done {
 		return nil
 	}

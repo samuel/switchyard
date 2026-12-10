@@ -1,0 +1,20 @@
+package pb
+
+// Protocol version of this build, separate from the release version. The major changes
+// only when the wire protocol breaks; the minor when it gains something.
+const (
+	ProtocolMajor = 1
+	ProtocolMinor = 0
+)
+
+// Feature flags this build offers, so a newer client can avoid what an older daemon of
+// the same major lacks.
+const (
+	FeatureDirEvents       = "dir-events"
+	FeatureDownloadHandles = "download-handles"
+)
+
+// Features lists the feature flags this build offers.
+func Features() []string {
+	return []string{FeatureDirEvents, FeatureDownloadHandles}
+}

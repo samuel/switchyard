@@ -21,6 +21,9 @@ type Dirs struct {
 	Log string
 	// Cache holds data that can be deleted at any time, such as viewer and editor temp files.
 	Cache string
+	// Run holds the daemon's socket and lock file; empty where the platform has no
+	// per-user runtime directory.
+	Run string
 }
 
 // Resolve returns the directories for the current user and platform.
@@ -45,6 +48,7 @@ func resolve(goos string, getenv func(string) string) (Dirs, error) {
 			State:  filepath.Join(lib, "Application Support", appName, "state"),
 			Log:    filepath.Join(lib, "Logs", appName),
 			Cache:  filepath.Join(lib, "Caches", appName),
+			Run:    filepath.Join(lib, "Application Support", appName, "run"),
 		}, nil
 	case "windows":
 		roaming := getenv("AppData")
@@ -84,11 +88,16 @@ func resolve(goos string, getenv func(string) string) (Dirs, error) {
 		if err != nil {
 			return Dirs{}, err
 		}
+		var run string
+		if dir := getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(dir) {
+			run = filepath.Join(dir, appName)
+		}
 		return Dirs{
 			Config: filepath.Join(config, appName),
 			State:  filepath.Join(state, appName),
 			Log:    filepath.Join(state, appName, "logs"),
 			Cache:  filepath.Join(cache, appName),
+			Run:    run,
 		}, nil
 	}
 }

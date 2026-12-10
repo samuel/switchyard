@@ -66,8 +66,8 @@ func (f *FS) Applies(id string, sel []vfs.Entry) bool {
 	return true
 }
 
-// RunAction implements action.Actioner.
-func (f *FS) RunAction(ctx context.Context, req action.Request, progress action.ProgressFunc) (action.Result, error) {
+// runAction implements action.Actioner.
+func (f *FS) runAction(ctx context.Context, req action.Request, progress action.ProgressFunc) (action.Result, error) {
 	if err := f.begin(ctx, "action", req.Dir); err != nil {
 		return action.Result{}, err
 	}

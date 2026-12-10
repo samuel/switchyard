@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"samuelks.com/switchyard/internal/engine"
 	"samuelks.com/switchyard/internal/transfer"
 	"samuelks.com/switchyard/internal/vfs"
 )
@@ -15,11 +17,11 @@ import (
 func (a *app) queueCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "queue",
-		Short: "List, resume, and cancel jobs",
+		Short: "List, follow, pause, resume, and cancel jobs",
 		Long: `Jobs are kept in the job database until they complete. One that was interrupted, that
 failed, or that needs an answer can be resumed: finished work is not repeated, and
 partly copied files continue where they stopped. Canceling a stopped job removes its
-partial files. Jobs running in another process are not listed.`,
+partial files. Without the daemon, jobs running in another process are not listed.`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return usagef("unknown command %q", args[0])
@@ -34,7 +36,7 @@ partial files. Jobs running in another process are not listed.`,
 		Short: "List jobs",
 		Args:  exactArgs(0),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			e, err := a.engine()
+			e, err := a.engine(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -57,7 +59,7 @@ partial files. Jobs running in another process are not listed.`,
 		Short: "Cancel jobs, removing their partial files",
 		Args:  minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			e, err := a.engine()
+			e, err := a.engine(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -93,7 +95,7 @@ partial files. Jobs running in another process are not listed.`,
 				}
 				op.TrashFallback = &f
 			}
-			e, err := a.engine()
+			e, err := a.engine(ctx)
 			if err != nil {
 				return err
 			}
@@ -101,27 +103,75 @@ partial files. Jobs running in another process are not listed.`,
 			if err := e.Control(ctx, id, op); err != nil {
 				return jobError(args[0], err)
 			}
-			st, err := a.wait(ctx, e, id)
+			return a.follow(ctx, e, id)
+		},
+	}
+	a.detachFlag(resume)
+	runsJobs(resume)
+	pause := &cobra.Command{
+		Use:   "pause <id>...",
+		Short: "Pause jobs; resume them with queue resume",
+		Args:  minArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			e, err := a.engine(cmd.Context())
 			if err != nil {
 				return err
 			}
-			if st.Spec.Sync != nil && st.Spec.Sync.DryRun && st.State == transfer.StateCompleted {
-				return a.showPlan(st)
+			for _, id := range args {
+				if err := e.Control(cmd.Context(), transfer.JobID(id), transfer.JobOp{Kind: transfer.OpPause}); err != nil {
+					return jobError(id, err)
+				}
 			}
-			return a.report(st)
+			return nil
+		},
+	}
+	attach := &cobra.Command{
+		Use:   "attach <id>",
+		Short: "Follow a job in the daemon until it finishes",
+		Long: `Show a job's progress until it finishes, then report its result as the command that
+started it would have. With --interactive, answer its questions. Ctrl-C cancels the job;
+to leave it running, end the command another way, such as by closing the terminal.`,
+		Args: exactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			e, err := a.engine(ctx)
+			if err != nil {
+				return err
+			}
+			id := transfer.JobID(args[0])
+			if _, err := e.Job(ctx, id); err != nil {
+				return jobError(args[0], err)
+			}
+			return a.follow(ctx, e, id)
 		},
 	}
 	resume.Flags().StringVar(&onConflict, "on-conflict", "", "when the destination exists: ask, overwrite, skip, skip-same, newer, rename, continue, or fail")
 	resume.Flags().StringVar(&trashFallback, "trash-fallback", "", "where there is no trash: ask, permanent, or fail")
-	cmd.AddCommand(list, cancel, resume)
+	runsJobs(attach)
+	cmd.AddCommand(list, cancel, resume, pause, attach)
 	return cmd
+}
+
+// follow waits for a job and reports its result, or with --detach reports its ID.
+func (a *app) follow(ctx context.Context, e engine.API, id transfer.JobID) error {
+	if a.opts.detach {
+		return a.detached(id)
+	}
+	st, err := a.wait(ctx, e, id)
+	if err != nil {
+		return err
+	}
+	if st.Spec.Sync != nil && st.Spec.Sync.DryRun && st.State == transfer.StateCompleted {
+		return a.showPlan(st)
+	}
+	return a.report(st)
 }
 
 // jobError explains a failed queue request.
 func jobError(id string, err error) error {
 	switch {
 	case errors.Is(err, transfer.ErrUnknownJob):
-		return fmt.Errorf("no job %s (jobs running in another process are not listed)", id)
+		return fmt.Errorf("no job %s (without the daemon, jobs running in another process are not listed)", id)
 	case errors.Is(err, transfer.ErrNeedsInput):
 		return fmt.Errorf("%w; run the original command again instead", err)
 	case errors.Is(err, vfs.ErrInvalid):

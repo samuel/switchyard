@@ -9,7 +9,7 @@ import (
 // an existing file. It uses dst's Copier when that can copy from src server-side, and
 // otherwise streams the data through the client. Attributes are not copied.
 func CopyFile(ctx context.Context, dst FS, dstPath string, src FS, srcPath string) error {
-	if c, ok := dst.(Copier); ok && c.CanCopyFrom(src) {
+	if c, ok := As[Copier](dst); ok && c.CanCopyFrom(src) {
 		return c.CopyFrom(ctx, src, srcPath, dstPath)
 	}
 	r, err := src.Open(ctx, srcPath, OpenOptions{})

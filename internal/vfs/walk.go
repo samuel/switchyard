@@ -70,7 +70,7 @@ func walk(ctx context.Context, fsys FS, e Entry, fn WalkFunc) error {
 // RemoveAll removes p and everything below it, using the backend's RemoveAller when there
 // is one. A missing p is not an error.
 func RemoveAll(ctx context.Context, fsys FS, p string) error {
-	if r, ok := fsys.(RemoveAller); ok {
+	if r, ok := As[RemoveAller](fsys); ok {
 		return r.RemoveAll(ctx, p)
 	}
 	e, err := fsys.Stat(ctx, p)

@@ -13,7 +13,7 @@ import (
 // destination to a temporary name, renames from into place, and removes the temporary; if
 // the second step fails, the temporary is renamed back.
 func RenameReplace(ctx context.Context, fsys FS, from, to string) error {
-	r, ok := fsys.(Renamer)
+	r, ok := As[Renamer](fsys)
 	if !ok {
 		return PathError("rename", from, ErrNotSupported)
 	}

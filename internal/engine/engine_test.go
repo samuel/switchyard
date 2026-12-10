@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -284,4 +285,68 @@ func TestSubmitUnknownSite(t *testing.T) {
 	if !errors.Is(err, vfs.ErrNotExist) {
 		t.Errorf("submit: %v", err)
 	}
+}
+
+// waitDirEvent subscribes to dir and makes changes with change until an event for it
+// arrives; changes made before the subscription starts go unheard.
+func waitDirEvent(t *testing.T, e *Engine, dir vfs.Location, change func(i int)) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	ch := make(chan vfs.Location, 1)
+	go func() {
+		for ev, err := range e.Subscribe(ctx, EventFilter{Dirs: []vfs.Location{dir}, NoJobs: true}) {
+			if err != nil {
+				return
+			}
+			if ev.DirChanged != nil {
+				ch <- *ev.DirChanged
+				return
+			}
+		}
+	}()
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for i := 0; ; i++ {
+		select {
+		case got := <-ch:
+			if got != dir {
+				t.Errorf("event for %v, want %v", got, dir)
+			}
+			return
+		case <-tick.C:
+			change(i)
+		case <-ctx.Done():
+			t.Fatal("no directory event")
+		}
+	}
+}
+
+func TestDirChangedWriteThrough(t *testing.T) {
+	e, _ := newEngine(t)
+	ctx := t.Context()
+	root := vfs.Location{Site: "mem://dirs", Path: "/"}
+	fsys, err := e.FS(ctx, root.Site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitDirEvent(t, e, root, func(i int) {
+		if err := fsys.Mkdir(ctx, "/sub"+strconv.Itoa(i)); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestDirChangedExternal(t *testing.T) {
+	e, _ := newEngine(t)
+	dir := t.TempDir()
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	// Another program changes the directory.
+	waitDirEvent(t, e, vfs.Location{Site: "file://", Path: filepath.ToSlash(dir)}, func(i int) {
+		if err := os.WriteFile(filepath.Join(dir, "outside"+strconv.Itoa(i)), []byte("x"), 0o600); err != nil {
+			t.Error(err)
+		}
+	})
 }

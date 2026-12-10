@@ -2,7 +2,9 @@ package vfstest
 
 import (
 	"bytes"
+	"context"
 	"io/fs"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,6 +24,7 @@ var capTests = []test{
 	{name: "Symlinks", fn: testSymlinks, skip: implements[vfs.Symlinker]("Symlinker")},
 	{name: "Hasher", fn: testHasher, skip: implements[vfs.Hasher]("Hasher")},
 	{name: "Actioner", fn: testActioner, skip: implements[action.Actioner]("action.Actioner")},
+	{name: "Watcher", fn: testWatcher, skip: implements[vfs.Watcher]("Watcher")},
 }
 
 func testRenamer(t *testing.T, h *harness) {
@@ -251,7 +254,7 @@ func testSymlinks(t *testing.T, h *harness) {
 	if got := h.list(h.dir)["link"]; got.Type != vfs.TypeSymlink {
 		t.Errorf("listed link = %+v", got)
 	}
-	if rl, ok := h.fs.(vfs.Readlinker); ok {
+	if rl, ok := vfs.As[vfs.Readlinker](h.fs); ok {
 		got, err := rl.Readlink(ctx, link)
 		if err != nil || got != "target" {
 			t.Errorf("readlink = %q, %v", got, err)
@@ -294,7 +297,7 @@ func testSymlinks(t *testing.T, h *harness) {
 	wantErr(t, "follow link loop", err, vfs.ErrLinkLoop)
 
 	// Attribute changes follow the link.
-	if c, ok := h.fs.(vfs.Chtimeser); ok {
+	if c, ok := vfs.As[vfs.Chtimeser](h.fs); ok {
 		mtime := time.Date(2011, 1, 2, 3, 4, 5, 0, time.UTC)
 		if err := c.Chtimes(ctx, abs, mtime); err != nil {
 			t.Fatal(err)
@@ -303,7 +306,7 @@ func testSymlinks(t *testing.T, h *harness) {
 			t.Errorf("chtimes through link: target mtime %v, want %v", got, mtime)
 		}
 	}
-	if c, ok := h.fs.(vfs.Chmoder); ok {
+	if c, ok := vfs.As[vfs.Chmoder](h.fs); ok {
 		if err := c.Chmod(ctx, abs, 0o604); err != nil {
 			t.Fatal(err)
 		}
@@ -368,5 +371,50 @@ func testActioner(t *testing.T, h *harness) {
 			t.Errorf("duplicate action %s", spec.ID)
 		}
 		seen[spec.ID] = true
+	}
+}
+
+func testWatcher(t *testing.T, h *harness) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	w := h.fs.(vfs.Watcher)
+	dir := h.path("watched")
+	h.mkdir(dir)
+	events := make(chan string)
+	errs := make(chan error, 1)
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for p, err := range w.Watch(ctx, dir) {
+			if err != nil {
+				errs <- err
+				return
+			}
+			select {
+			case events <- p:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	// Changes made before the watch starts may be missed; keep writing until one is seen.
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for i := 0; ; i++ { // until an event, an error, or the deadline
+		select {
+		case p := <-events:
+			if p != dir {
+				t.Errorf("event for %q, want %q", p, dir)
+			}
+			cancel()
+			<-stopped
+			return
+		case err := <-errs:
+			t.Fatal(err)
+		case <-tick.C:
+			h.write(vfs.Join(dir, "f"+strconv.Itoa(i)), []byte("x"))
+		case <-ctx.Done():
+			t.Fatal("no change reported")
+		}
 	}
 }

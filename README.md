@@ -2,7 +2,8 @@
 
 Switchyard is a multi-backend file manager in the style of Midnight Commander and Transmit,
 with a two-panel TUI and a non-interactive CLI. It is in early development: the command
-line works with local disk; SFTP, the background daemon, and the TUI are not built yet.
+line works with local disk and runs jobs in a background daemon; SFTP and the TUI are not
+built yet.
 
 ## Goals
 
@@ -37,6 +38,8 @@ yard mv draft.txt final.txt             # rename
 yard rm old.log                         # move to the trash
 yard rm -r --permanent build            # delete for good
 yard sync --mirror photos backup:/photos # make backup:/photos match photos
+yard cp -r --detach photos backup:/2026 # leave the copy to the daemon
+yard queue attach 3                     # follow it from another terminal
 yard queue resume 3                     # finish an interrupted job
 yard sites add backup file:///Volumes/Backup
 ```
@@ -56,7 +59,8 @@ Locations are local paths (relative to the working directory), configured sites 
 | `put` / `get` | `cp` with local sources / a local destination |
 | `rm [-r] [--permanent] <location>...` | Move to the trash, or delete permanently |
 | `sync [--mirror] [--dry-run] <source> <destination>` | Copy new and changed files; `--mirror` also deletes extras |
-| `queue [list\|cancel\|resume]` | List, cancel, or resume jobs |
+| `queue [list\|attach\|pause\|resume\|cancel]` | List, follow, pause, resume, or cancel jobs |
+| `daemon [run\|start\|stop\|status]` | Manage the background daemon |
 | `actions <location>` | List a site's custom actions |
 | `action <location>... <id> [--param k=v]...` | Run a custom action |
 | `sites [list\|add\|rm\|test]` | Manage configured sites |
@@ -76,19 +80,54 @@ couldn't list, refuses when the source is empty or missing (`--allow-empty-sourc
 overrides), and with `--max-delete N` fails before deleting anything if it would delete
 more than N entries. `--dry-run` prints what would change.
 
-Jobs are kept in a job database in the state directory. Ctrl-C, or the process dying,
-leaves the job interrupted; `yard queue resume <id>` finishes it without repeating
-finished work, continuing partly copied files where they stopped. A job that failed can be
-resumed the same way to retry its failed items, optionally with a different
-`--on-conflict` or `--trash-fallback`. `yard queue cancel <id>` gives up on a stopped job
-and removes its partial files. `queue list` shows unfinished jobs (`-a` includes finished
-ones, which are kept for a week); jobs running in another process are not listed.
+Jobs are kept in a job database in the state directory. A job that was interrupted
+resumes without repeating finished work, continuing partly copied files where they
+stopped. A job that failed can be resumed with `yard queue resume <id>` to retry its failed
+items, optionally with a different `--on-conflict` or `--trash-fallback`. `yard queue
+cancel <id>` gives up on a stopped job and removes its partial files. `queue list` shows
+unfinished jobs (`-a` includes finished ones, which are kept for a week).
+
+### The daemon
+
+Jobs run in a background daemon, which commands that run jobs (`cp`, `mv`, `put`, `get`,
+`rm`, `sync`, `action`, `queue resume`, `queue attach`) start when it isn't running. Other
+commands use it only if it is running. A command waits for its job and reports the
+result; with `--detach` it prints the job ID and exits, leaving the job running, and
+`yard queue attach <id>` follows it from any terminal. Ctrl-C while following a job in the
+daemon cancels it. With `--interactive`, the attached command answers the job's questions;
+a job that asks with nobody attached waits as `needs-input` until an interactive command
+attaches. The daemon exits after `daemon.idle_timeout` with no connected commands and no
+queued, running, or waiting job. `yard daemon stop` interrupts active jobs by default
+(`--jobs=wait|cancel|refuse` changes that); the next daemon resumes interrupted jobs when
+it starts.
+
+`--daemon` (or `SWITCHYARD_DAEMON`, or `daemon.mode`) chooses:
+
+- `auto` (the default): use the daemon, falling back to running in this process with a
+  warning when it can't start or its protocol version doesn't match.
+- `off`: run jobs in this process. Ctrl-C interrupts the job, which `queue resume`
+  finishes later; without the daemon, jobs running in another process are not listed.
+- `required`: use the daemon or fail.
+
+A daemon from an older release is replaced when it has no active jobs; with active jobs,
+`auto` runs in-process and `required` waits up to `--wait-timeout` for them to finish. A
+daemon from a newer release is never replaced. Sites added to the config work in a running
+daemon; other settings take effect when it restarts.
+
+The socket is `~/Library/Application Support/switchyard/run/d.sock` on macOS and
+`$XDG_RUNTIME_DIR/switchyard/d.sock` on Linux, or `/tmp/switchyard-<uid>/d.sock` when that
+path is too long or unavailable (the directory must belong to the user and be closed to
+others). It is mode 0600, accepts only processes of the same user, and is recreated if
+something removes it. The daemon logs to `daemon.log` in the log directory. Windows has no
+daemon; `auto` runs in-process there.
 
 Global flags:
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `--config` | `<config dir>/config.toml` | Config file |
+| `--daemon` | `auto` | Run jobs in the daemon: `auto`, `off`, or `required` (see The daemon) |
+| `--wait-timeout` | `daemon.wait_timeout` | How long to wait for the daemon to start or become replaceable |
 | `--interactive` | off | Ask questions (conflicts, confirmations) when stdin is a terminal |
 | `--json` | off | Write machine-readable JSON to stdout |
 | `--log-level` | `warn` | Log level for messages on stderr: `debug`, `info`, `warn`, or `error` |
@@ -104,6 +143,12 @@ Exit codes: 0 success, 1 failure, 2 usage error, 3 partial failure (some items f
 errors.
 
 ```toml
+[daemon]
+mode = "auto"            # auto | off | required
+idle_timeout = "5m"      # exit after this long with nothing to do
+wait_timeout = "30s"     # how long commands wait for the daemon to start
+# socket = "/path/to/d.sock"
+
 [delete]
 default = "trash"        # trash | permanent
 trash_fallback = "ask"   # ask | permanent | fail, where there is no trash
@@ -131,6 +176,7 @@ from `SWITCHYARD_SECRET_<NAME>` in the environment, which takes precedence.
 | State (job database `jobs.db`) | `~/Library/Application Support/switchyard/state` | `$XDG_STATE_HOME/switchyard` (`~/.local/state/switchyard`) |
 | Logs | `~/Library/Logs/switchyard` | `$XDG_STATE_HOME/switchyard/logs` |
 | Cache | `~/Library/Caches/switchyard` | `$XDG_CACHE_HOME/switchyard` (`~/.cache/switchyard`) |
+| Daemon socket and lock | `~/Library/Application Support/switchyard/run` | `$XDG_RUNTIME_DIR/switchyard` |
 
 ## Development
 
@@ -141,10 +187,15 @@ make lint    # golangci-lint
 make fmt     # goimports
 make fix     # go fix
 make check   # report formatting and fix issues without changing files (CI runs this)
+make generate    # regenerate internal/rpc/pb from proto/ with buf
+make proto-lint  # buf lint
 ```
 
 `goimports` runs through `go tool`, pinned in `go.mod`. `golangci-lint` v2 must be installed
-separately.
+separately. buf runs through `go run` at a pinned version. CI also checks that the
+generated code is current and runs `buf breaking` against the previous commit; change the
+protocol compatibly (new fields and messages) and bump `pb.ProtocolMajor` only for a
+breaking change.
 
 ## License
 

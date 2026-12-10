@@ -63,9 +63,12 @@ type Session struct {
 	mu     sync.Mutex
 	panels []*panel
 	subs   map[*subscriber]struct{}
-	dirs   []vfs.Location     // directories the engine subscription watches
-	resub  context.CancelFunc // restarts the engine subscription
-	closed bool
+	// prompts are the open prompts, oldest first, replayed to new subscribers.
+	prompts []transfer.PromptRequest
+	stopped map[engine.JobID]bool // jobs seen finished or stopped
+	dirs    []vfs.Location        // directories the watch subscription follows
+	resub   context.CancelFunc    // restarts the watch subscription
+	closed  bool
 }
 
 // New starts a session.
@@ -85,7 +88,7 @@ func New(opts Options) (*Session, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Session{eng: opts.Engine, opts: opts, log: opts.Logger, ctx: ctx, cancel: cancel, marks: marks,
-		subs: make(map[*subscriber]struct{})}
+		subs: make(map[*subscriber]struct{}), stopped: make(map[engine.JobID]bool)}
 	for i := range opts.Panels {
 		loc := vfs.Location{Site: vfs.LocalSite, Path: "/"}
 		if i < len(opts.Start) && opts.Start[i].Site != "" {
@@ -93,9 +96,21 @@ func New(opts Options) (*Session, error) {
 		}
 		s.panels = append(s.panels, newPanel(i, loc, opts.ShowHidden))
 	}
-	s.wg.Go(s.follow)
+	// Prompts raised while no subscriber answers them fail, so jobs may start only once
+	// the job subscription is in place.
+	ready := make(chan struct{})
+	s.wg.Go(func() { s.follow(false, ready) })
+	s.wg.Go(func() { s.follow(true, nil) })
+	select {
+	case <-ready:
+	case <-time.After(readyTimeout):
+		s.log.Warn("the engine's event subscription isn't ready; carrying on")
+	}
 	return s, nil
 }
+
+// readyTimeout bounds how long New waits for the job subscription.
+const readyTimeout = 10 * time.Second
 
 // Close stops the session.
 func (s *Session) Close() error {
@@ -148,6 +163,9 @@ func (s *Session) Subscribe(ctx context.Context) iter.Seq2[Event, error] {
 			return
 		}
 		s.subs[sub] = struct{}{}
+		for _, p := range s.prompts {
+			sub.push(Event{Kind: EventPrompt, Prompt: &p})
+		}
 		s.mu.Unlock()
 		defer func() {
 			s.mu.Lock()
@@ -179,6 +197,12 @@ func (s *Session) Subscribe(ctx context.Context) iter.Seq2[Event, error] {
 func (s *Session) emit(ev Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	switch ev.Kind {
+	case EventPrompt:
+		s.prompts = append(s.prompts, *ev.Prompt)
+	case EventPromptClosed:
+		s.prompts = slices.DeleteFunc(s.prompts, func(p transfer.PromptRequest) bool { return p.ID == ev.PromptID })
+	}
 	for sub := range s.subs {
 		sub.push(ev)
 	}
@@ -230,24 +254,35 @@ func (sub *subscriber) close() {
 	}
 }
 
-// follow relays the engine's events, resubscribing when the panels' directories change
-// and backing off while the engine is unreachable.
-func (s *Session) follow() {
+// follow relays one engine subscription, backing off while the engine is unreachable.
+// With watch it follows the panels' directories and resubscribes when they change;
+// otherwise it follows jobs and answers prompts, and is never restarted on purpose, so
+// prompts always have a subscriber. ready, if not nil, is closed once the subscription
+// is in place.
+func (s *Session) follow(watch bool, ready chan struct{}) {
 	delay := 100 * time.Millisecond
 	for s.ctx.Err() == nil {
 		ctx, cancel := context.WithCancel(s.ctx)
-		s.mu.Lock()
-		dirs := s.panelDirsLocked()
-		s.dirs = dirs
-		s.resub = cancel
-		s.mu.Unlock()
+		filter := engine.EventFilter{Prompts: true}
+		if watch {
+			s.mu.Lock()
+			dirs := s.panelDirsLocked()
+			s.dirs = dirs
+			s.resub = cancel
+			s.mu.Unlock()
+			filter = engine.EventFilter{Dirs: dirs, NoJobs: true}
+		}
 		var err error
-		for ev, e := range s.eng.Subscribe(ctx, engine.EventFilter{Prompts: true, Dirs: dirs}) {
+		for ev, e := range s.eng.Subscribe(ctx, filter) {
 			if e != nil {
 				err = e
 				break
 			}
 			delay = 100 * time.Millisecond
+			if ready != nil {
+				close(ready)
+				ready = nil
+			}
 			s.relay(ev)
 		}
 		cancel()
@@ -273,6 +308,7 @@ func (s *Session) relay(ev engine.Event) {
 	case ev.Job != nil:
 		st := *ev.Job
 		s.emit(Event{Kind: EventJob, Job: &st})
+		s.jobStopped(st)
 	case ev.Prompt != nil:
 		p := *ev.Prompt
 		s.emit(Event{Kind: EventPrompt, Prompt: &p})
@@ -283,12 +319,38 @@ func (s *Session) relay(ev engine.Event) {
 	}
 }
 
+// jobStopped reloads the panels showing directories a job changed, once it finishes or
+// stops. The directory watch reports these changes too, but it restarts when panels
+// move and can miss a job that ran meanwhile.
+func (s *Session) jobStopped(st engine.JobState) {
+	if !st.State.Done() && !st.Resumable {
+		return
+	}
+	s.mu.Lock()
+	seen := s.stopped[st.ID]
+	s.stopped[st.ID] = true
+	s.mu.Unlock()
+	if seen || (st.Spec.Sync != nil && st.Spec.Sync.DryRun) {
+		return
+	}
+	dirs := []vfs.Location{st.Spec.Dest}
+	if st.Spec.Kind == transfer.KindMove || st.Spec.Kind == transfer.KindDelete {
+		for _, src := range st.Spec.Sources {
+			dirs = append(dirs, vfs.Location{Site: src.Site, Path: vfs.Dir(src.Path)})
+		}
+	}
+	s.refreshShowing(dirs...)
+}
+
 // dirChanged reloads the panels showing dir.
-func (s *Session) dirChanged(dir vfs.Location) {
+func (s *Session) dirChanged(dir vfs.Location) { s.refreshShowing(dir) }
+
+// refreshShowing reloads the panels showing any of dirs.
+func (s *Session) refreshShowing(dirs ...vfs.Location) {
 	s.mu.Lock()
 	var ids []int
 	for _, p := range s.panels {
-		if p.loc == dir {
+		if slices.Contains(dirs, p.loc) {
 			ids = append(ids, p.id)
 		}
 	}
@@ -296,7 +358,7 @@ func (s *Session) dirChanged(dir vfs.Location) {
 	for _, id := range ids {
 		s.wg.Go(func() {
 			if err := s.Refresh(s.ctx, id); err != nil && s.ctx.Err() == nil {
-				s.log.Debug("refreshing a changed directory", "dir", dir, "err", err)
+				s.log.Debug("refreshing a changed directory", "panel", id, "err", err)
 			}
 		})
 	}

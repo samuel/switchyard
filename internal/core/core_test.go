@@ -196,19 +196,41 @@ func (e *env) waitFor(what string, cond func(Event) bool) Event {
 	}
 }
 
+// waitJob waits for job id to finish or stop. Earlier waits may have consumed its
+// events, so it asks the engine too.
 func (e *env) waitJob(id engine.JobID) engine.JobState {
 	e.t.Helper()
-	ev := e.waitFor("job "+string(id), func(ev Event) bool {
-		return ev.Kind == EventJob && ev.Job.ID == id && (ev.Job.State.Done() || ev.Job.Resumable)
-	})
-	return *ev.Job
+	stopped := func(st engine.JobState) bool { return st.State.Done() || st.Resumable }
+	timeout := time.After(10 * time.Second)
+	for {
+		jobs, err := e.s.Jobs(e.t.Context())
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		for _, st := range jobs {
+			if st.ID == id && stopped(st) {
+				return st
+			}
+		}
+		select {
+		case ev := <-e.events:
+			if ev.Kind == EventJob && ev.Job.ID == id && stopped(*ev.Job) {
+				return *ev.Job
+			}
+		case <-time.After(20 * time.Millisecond):
+		case <-timeout:
+			e.t.Fatalf("timed out waiting for job %s", id)
+		}
+	}
 }
 
-// waitPanel waits until panel id shows want.
+// waitPanel waits until panel id shows want, ignoring the cursor: refreshes that land
+// mid-job may leave it on any entry.
 func (e *env) waitPanel(id int, want string) {
 	e.t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
-	for e.names(id) != want {
+	want = strings.ReplaceAll(want, ">", "")
+	for strings.ReplaceAll(e.names(id), ">", "") != want {
 		if time.Now().After(deadline) {
 			e.t.Fatalf("panel %d = %q, want %q", id, e.names(id), want)
 		}
@@ -220,6 +242,8 @@ func TestBrowse(t *testing.T) {
 	e := newEnv(t, Options{})
 	e.files("a", "file10=x", "file2=yy", "Beta=z", ".hidden=h", "dir/", "Zdir/sub/inner=i")
 	e.nav(0, "a", "/")
+	// Refreshes as the files appeared may have moved the cursor.
+	e.s.SetCursor(0, 0)
 	e.want(0, ">dir/ Zdir/ Beta file2 file10")
 
 	e.s.SetShowHidden(0, true)

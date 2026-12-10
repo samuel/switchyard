@@ -101,6 +101,9 @@ type panel struct {
 	usage      *vfs.Usage
 	listed     time.Time
 	gen        uint64 // counts navigations; a listing commits only if none started since
+	// seq counts listings started; shown is the seq of the listing on display, so an
+	// older listing finishing late never replaces a newer one.
+	seq, shown uint64
 	history    []vfs.Location
 	histPos    int
 }
@@ -295,10 +298,11 @@ func (s *Session) Navigate(ctx context.Context, id int, loc vfs.Location) error 
 // record is set.
 func (s *Session) navigate(ctx context.Context, id int, loc vfs.Location, keep string, record bool) error {
 	loc.Path = vfs.Clean(loc.Path)
-	var gen uint64
+	var gen, seq uint64
 	s.update(id, func(p *panel) {
 		p.gen++
-		gen = p.gen
+		p.seq++
+		gen, seq = p.gen, p.seq
 		p.loading++
 	})
 	entries, err := s.list(ctx, loc)
@@ -318,7 +322,10 @@ func (s *Session) navigate(ctx context.Context, id int, loc vfs.Location, keep s
 			p.usage = nil
 			p.items = nil // the cursor starts at the top unless keep names an item
 		}
-		p.loc, p.entries, p.err, p.listed = loc, entries, nil, time.Now()
+		if p.loc != loc || seq > p.shown {
+			p.entries, p.err, p.listed, p.shown = entries, nil, time.Now(), seq
+		}
+		p.loc = loc
 		if record && (len(p.history) == 0 || p.history[p.histPos] != loc) {
 			p.history = append(p.history[:p.histPos+1], loc)
 			if len(p.history) > maxHistory {
@@ -392,22 +399,23 @@ func (s *Session) fetchUsage(id int, loc vfs.Location) {
 // Refresh lists panel id's directory again, keeping the cursor and selection.
 func (s *Session) Refresh(ctx context.Context, id int) error {
 	var loc vfs.Location
-	var gen uint64
+	var gen, seq uint64
 	s.update(id, func(p *panel) {
-		loc, gen = p.loc, p.gen
+		p.seq++
+		loc, gen, seq = p.loc, p.gen, p.seq
 		p.loading++
 	})
 	entries, err := s.list(ctx, loc)
 	s.update(id, func(p *panel) {
 		p.loading--
-		if p.gen != gen || p.loc != loc {
+		if p.gen != gen || p.loc != loc || seq < p.shown {
 			return
 		}
 		if err != nil {
 			p.err = err
 			return
 		}
-		p.entries, p.err, p.listed = entries, nil, time.Now()
+		p.entries, p.err, p.listed, p.shown = entries, nil, time.Now(), seq
 		names := make(map[string]bool, len(entries))
 		for _, e := range entries {
 			names[e.Name] = true

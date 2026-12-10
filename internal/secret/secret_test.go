@@ -51,6 +51,16 @@ func TestValueRedaction(t *testing.T) {
 	}
 }
 
+func TestValueUnmarshal(t *testing.T) {
+	var v Value
+	if err := v.UnmarshalText(nil); err != nil || !v.IsZero() {
+		t.Errorf("empty: %v", err)
+	}
+	if err := v.UnmarshalText([]byte("[REDACTED]")); err == nil {
+		t.Error("decoded a non-empty value")
+	}
+}
+
 func TestValueEmpty(t *testing.T) {
 	var v Value
 	if !v.IsZero() || v.String() != "" || fmt.Sprint(v) != "" {

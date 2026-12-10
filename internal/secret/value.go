@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 )
@@ -65,6 +66,17 @@ func (v Value) Format(f fmt.State, verb rune) {
 // LogValue implements slog.LogValuer.
 func (v Value) LogValue() slog.Value {
 	return slog.StringValue(v.display())
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler for the empty value only, so structs
+// holding a zero Value can be decoded. Secrets are never encoded, so there is nothing else
+// to decode.
+func (v *Value) UnmarshalText(b []byte) error {
+	if len(b) != 0 {
+		return errors.New("secret values can't be decoded")
+	}
+	*v = Value{}
+	return nil
 }
 
 // MarshalText implements encoding.TextMarshaler with the redacted form, so a Value never

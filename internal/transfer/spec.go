@@ -23,9 +23,10 @@ const (
 	KindMove                    // move Sources into Dest
 	KindDelete                  // delete Sources
 	KindDownload                // fetch an action's DownloadSource into Dest
+	KindSync                    // make Dest match the source directory's contents
 )
 
-var kindNames = []string{"copy", "move", "delete", "download"}
+var kindNames = []string{"copy", "move", "delete", "download", "sync"}
 
 func (k JobKind) String() string { return enumName(kindNames, k) }
 
@@ -114,6 +115,41 @@ func ParseTrashFallback(s string) (TrashFallback, error) {
 	return parseEnum[TrashFallback](fallbackNames, "trash fallback", s)
 }
 
+// CompareMode is how sync decides that a file is unchanged.
+type CompareMode int
+
+// Compare modes.
+const (
+	CompareSizeMtime CompareMode = iota // same size and modification time
+	CompareHash                         // same size and checksum
+	CompareSize                         // same size
+)
+
+var compareNames = []string{"size-mtime", "hash", "size"}
+
+func (m CompareMode) String() string { return enumName(compareNames, m) }
+
+// ParseCompareMode parses a mode name such as "size-mtime".
+func ParseCompareMode(s string) (CompareMode, error) {
+	return parseEnum[CompareMode](compareNames, "compare mode", s)
+}
+
+// SyncOptions configures a sync job.
+type SyncOptions struct {
+	Compare CompareMode
+	// Mirror also deletes destination entries the source lacks, following the job's
+	// DeleteMode and TrashFallback.
+	Mirror bool
+	// MaxDelete fails the job before deleting anything when a mirror would delete more
+	// than this many entries; 0 means no limit.
+	MaxDelete int
+	// AllowEmptySource lets a mirror proceed when the source is missing or empty but the
+	// destination is not.
+	AllowEmptySource bool
+	// DryRun plans without changing anything; JobState.Plan lists what would happen.
+	DryRun bool
+}
+
 // Filters select which entries below the selected sources a job includes. The selected
 // sources themselves are always included. Patterns are path.Match globs: one without a
 // slash matches the entry's name, one with a slash its path relative to the selected
@@ -167,9 +203,12 @@ type Spec struct {
 	// backend issued it and can renew an expired URL; "" if none.
 	Download     *action.DownloadSource
 	DownloadSite string
-	Options      map[string]string       // backend options for created files
-	Secrets      map[string]secret.Value // secret backend options
-	Priority     int                     // higher runs first
+	// Sync configures a KindSync job. Its single source directory's contents are made to
+	// match into Dest, which is created if missing.
+	Sync     *SyncOptions
+	Options  map[string]string       // backend options for created files
+	Secrets  map[string]secret.Value // secret backend options
+	Priority int                     // higher runs first
 }
 
 // Validate checks the spec's shape. It does not touch any backend.
@@ -188,6 +227,22 @@ func (s *Spec) Validate() error {
 		}
 		if s.Dest != (vfs.Location{}) || s.DestName != "" {
 			return errors.New("delete takes no destination")
+		}
+	case KindSync:
+		if len(s.Sources) != 1 {
+			return errors.New("sync takes one source")
+		}
+		if s.Dest.Site == "" {
+			return errors.New("no destination")
+		}
+		if s.DestName != "" {
+			return errors.New("sync takes no destination name")
+		}
+		if s.Sync == nil {
+			return errors.New("no sync options")
+		}
+		if s.Sync.MaxDelete < 0 {
+			return errors.New("negative max delete")
 		}
 	case KindDownload:
 		if s.Download == nil {

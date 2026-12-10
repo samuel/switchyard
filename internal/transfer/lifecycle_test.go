@@ -72,8 +72,10 @@ func TestRetryResumesFromPartial(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
+	// After the failure only the tail check (the 64 KiB before the partial's end) and the
+	// rest of the file are read.
 	i := slices.IndexFunc(reads, func(off int64) bool { return off >= mib })
-	if i < 0 || i+1 >= len(reads) || reads[i+1] < mib {
+	if i < 0 || i+1 >= len(reads) || slices.ContainsFunc(reads[i+1:], func(off int64) bool { return off < mib-tailCheck }) {
 		t.Errorf("reads at %v: the retry should continue from the partial", reads)
 	}
 	if st.Progress.Bytes != int64(len(data)) || st.Progress.BytesTotal != int64(len(data)) {

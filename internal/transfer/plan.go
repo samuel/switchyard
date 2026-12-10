@@ -62,6 +62,8 @@ func (j *job) plan() {
 		j.planDelete(conns)
 	case KindDownload:
 		err = j.planDownload(conns)
+	case KindSync:
+		err = j.planSync(conns)
 	}
 
 	j.r.mu.Lock()
@@ -145,7 +147,9 @@ func (j *job) planTransfer(conns *connSet) error {
 		}
 		e, err := src.Stat(ctx, loc.Path)
 		if err != nil {
-			j.planError(opCopy, loc.Path, err, false)
+			if !j.handled(loc, err) {
+				j.planError(opCopy, loc.Path, err, false)
+			}
 			continue
 		}
 		name := j.spec.DestName
@@ -249,9 +253,11 @@ func (p *planner) dir(ctx context.Context, t *task, listPath string, followed bo
 		j.planError(opMkdir, t.dstPath, vfs.PathError("mkdir", t.dstPath, errors.Join(vfs.ErrExist, errors.New("destination exists and is not a directory"))), false)
 		return
 	}
+	// A directory an earlier run of the job created counts as created, so it still gets
+	// its attributes set.
+	created := !exists || j.recorded(TaskKey{Op: opMkdir.String(), SrcSite: t.srcSite, SrcPath: t.srcPath, DstPath: t.dstPath})
 	j.r.mu.Lock()
 	n := j.newNodeLocked(t.node, exists)
-	created := !exists
 	if created {
 		t.op, t.creates = opMkdir, n
 		j.addLocked(t)
@@ -310,6 +316,34 @@ func (j *job) waitToPlan() bool {
 	j.waitUnpausedLocked()
 	j.waitSpaceLocked()
 	return !j.canceled && !j.r.closed
+}
+
+// handled reports whether a source that is missing (err) was moved or deleted by an
+// earlier run of the job: a resumed delete counts any missing source as deleted, and a
+// resumed move one that a recorded task started on.
+func (j *job) handled(loc vfs.Location, err error) bool {
+	if j.records == nil || !errors.Is(err, vfs.ErrNotExist) {
+		return false
+	}
+	if j.spec.Kind == KindDelete {
+		return true
+	}
+	if j.spec.Kind != KindMove {
+		return false
+	}
+	for k := range j.records {
+		if k.SrcSite == loc.Site && vfs.IsWithin(k.SrcPath, loc.Path) {
+			j.log.Info("source was moved by an earlier run", "path", loc.Path)
+			return true
+		}
+	}
+	return false
+}
+
+// recorded reports whether an earlier run of the job started the task with key k.
+func (j *job) recorded(k TaskKey) bool {
+	_, ok := j.records[k]
+	return ok
 }
 
 func (j *job) add(t *task) {
@@ -453,7 +487,9 @@ func (j *job) planDelete(conns *connSet) {
 		}
 		e, err := fsys.Stat(ctx, loc.Path)
 		if err != nil {
-			j.planError(opRemove, loc.Path, err, false)
+			if !j.handled(loc, err) {
+				j.planError(opRemove, loc.Path, err, false)
+			}
 			continue
 		}
 		if loc.Path == "/" {
@@ -526,6 +562,18 @@ func (j *job) planDownload(conns *connSet) error {
 	dst, err := conns.get(j.ctx, j.spec.Dest.Site)
 	if err != nil {
 		return err
+	}
+	if j.spec.Download.URL.IsZero() {
+		// Signed URLs are never stored; a resumed download asks for a fresh one.
+		if j.spec.Download.RenewToken == "" {
+			return errors.New("the download link was not kept; run the action again")
+		}
+		j.r.mu.Lock()
+		src := *j.spec.Download
+		j.r.mu.Unlock()
+		if err := j.renew(j.ctx, &src); err != nil {
+			return err
+		}
 	}
 	if err := j.destDir(j.ctx, dst); err != nil {
 		return err

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"samuelks.com/switchyard/internal/secret"
 	"samuelks.com/switchyard/internal/vfs/registry"
 )
 
@@ -25,8 +26,8 @@ const (
 	StatePlanning                 // listing sources; no task has started
 	StateRunning                  // tasks are running
 	StatePaused                   // paused by the user
-	StateNeedsInput               // waiting for a prompt answer
-	StateInterrupted              // was running when its engine stopped
+	StateNeedsInput               // waiting for a prompt answer, or stopped for want of one
+	StateInterrupted              // stopped before finishing; can resume
 	StateCompleted                // every task succeeded or was skipped
 	StateFailed                   // finished with failed tasks, or couldn't start
 	StateCanceled                 // canceled by the user
@@ -87,9 +88,25 @@ type JobState struct {
 	// ErrorCount counts every TaskError, including ones dropped from Errors.
 	ErrorCount int
 	Err        string // why the job failed as a whole, if it did
-	Created    time.Time
-	Started    time.Time
-	Finished   time.Time
+	// Input says what a stopped NeedsInput job waits for, such as an unanswered prompt.
+	Input string
+	// Resumable means the job is stopped (interrupted, needing input, or failed) and
+	// OpResume restarts it.
+	Resumable bool
+	// Plan lists what a dry run would do, up to maxPlan entries; PlanTotal counts them
+	// all.
+	Plan      []PlanEntry
+	PlanTotal int
+	Created   time.Time
+	Started   time.Time
+	Finished  time.Time
+}
+
+// PlanEntry is one step of a dry run.
+type PlanEntry struct {
+	Op   string // "copy", "update", "mkdir", "symlink", "delete", or "trash"
+	Path string // the destination path, or the path deleted
+	Size int64
 }
 
 // OpKind is a control operation.
@@ -98,9 +115,12 @@ type OpKind int
 // Control operations.
 const (
 	OpPause    OpKind = iota // pause the job or task
-	OpResume                 // resume it
+	OpResume                 // resume it; restarts an interrupted, needs-input, or failed job
 	OpCancel                 // cancel the job, or skip the task
 	OpPriority               // set the job's priority
+	// OpInterrupt stops the job, keeping its partial files, so OpResume can restart it.
+	// Without a Store it is OpCancel.
+	OpInterrupt
 )
 
 // JobOp is a control request for a job, or for one of its tasks when Task is set.
@@ -108,6 +128,11 @@ type JobOp struct {
 	Kind     OpKind
 	Task     TaskID
 	Priority int // for OpPriority
+	// Restarting a job with OpResume can change how it answers questions, and must
+	// supply its secret options again (they are never stored).
+	Conflict      *ConflictPolicy
+	TrashFallback *TrashFallback
+	Secrets       map[string]secret.Value
 }
 
 // PromptRequest is a question waiting for an answer.

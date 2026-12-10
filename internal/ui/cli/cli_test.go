@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -106,6 +107,29 @@ func TestCopy(t *testing.T) {
 	h.check("copy")
 }
 
+func TestSync(t *testing.T) {
+	h := newHarness(t)
+	h.files("src/same=same", "src/changed=v22", "src/new=new", "src/sub/f=f", "empty/")
+	h.memFiles("dst/same=same", "dst/changed=v1", "dst/extra=x", "dst/olddir/y=y", "dst/sub/f=f")
+	h.run("sync", "--dry-run", "src", "m:/dst")
+	h.run("sync", "--dry-run", "--mirror", "src", "m:/dst")
+	h.run("--json", "sync", "--dry-run", "--mirror", "src", "m:/dst")
+	h.run("sync", "--mirror", "--max-delete=1", "src", "m:/dst")
+	h.run("sync", "src", "m:/dst")
+	h.run("ls", "-R", "m:/dst")
+	h.run("sync", "--dry-run", "src", "m:/dst")
+	h.run("sync", "--mirror", "--permanent", "src", "m:/dst")
+	h.run("ls", "-R", "m:/dst")
+	h.run("sync", "--mirror", "empty", "m:/dst")
+	h.run("sync", "--mirror", "--allow-empty-source", "--dry-run", "empty", "m:/dst")
+	h.run("sync", "src", "m:/dst/new/x")
+	h.run("sync", "--max-delete=1", "src", "m:/dst")
+	h.run("sync", "--compare=bogus", "src", "m:/dst")
+	h.run("queue", "bogus")
+	h.run("queue", "resume")
+	h.check("sync")
+}
+
 func TestCopyPartialFailure(t *testing.T) {
 	h := newHarness(t)
 	h.memFiles("s/a=1", "s/b=2", "s/c=3")
@@ -171,6 +195,17 @@ func listDir(t *testing.T, dir string) []string {
 
 func TestInteractive(t *testing.T) {
 	h := newHarness(t)
+	// One worker keeps the prompts in order.
+	h.writeConfig(`
+[transfer]
+concurrency = 1
+
+[sites.m]
+type = "mem"
+
+[sites.notrash]
+type = "notrash"
+`)
 	h.files("src/a=new a", "src/b=new b", "src/c=new c", "dst/a=old a", "dst/b=old b", "dst/c=old c")
 	h.memFiles("x=1", "y=2")
 	h.runInput("skip\noverwrite all\n", "cp", "src/a", "src/b", "src/c", "dst")
@@ -295,25 +330,72 @@ func TestSites(t *testing.T) {
 	h.check("sites")
 }
 
-func TestInterruptCancelsJob(t *testing.T) {
+// An interrupt stops a job, keeping its partial file; queue resume finishes it and
+// queue cancel removes a stopped job's partial file.
+func TestInterruptAndResume(t *testing.T) {
 	h := newHarness(t)
-	h.memFiles("big=" + strings.Repeat("x", 4<<20))
+	data := strings.Repeat("x", 4<<20)
+	h.memFiles("big=" + data)
 	slow := mem.NewStore()
+	var latency atomic.Int64
+	latency.Store(int64(20 * time.Millisecond))
 	h.extra["slow"] = func(context.Context, registry.SiteConfig, registry.Prompter) (vfs.FS, error) {
 		fsys := slow.NewFS()
-		fsys.SetFaults(mem.Faults{Latency: 20 * time.Millisecond})
+		fsys.SetFaults(mem.Faults{Inject: func(string, string, int64) error {
+			time.Sleep(time.Duration(latency.Load()))
+			return nil
+		}})
 		return fsys, nil
 	}
 	h.writeConfig("[sites.m]\ntype = \"mem\"\n[sites.slow]\ntype = \"slow\"\n")
-	ctx, cancel := context.WithCancel(t.Context())
-	time.AfterFunc(150*time.Millisecond, cancel)
-	r := h.exec(ctx, "", false, "cp", "m:/big", "slow:/copy")
-	if r.code != exitFailure || !strings.Contains(r.stderr, "canceled") {
-		t.Errorf("interrupted copy: %+v", r)
+	interrupt := func(args ...string) result {
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(150*time.Millisecond, cancel)
+		return h.exec(ctx, "", false, args...)
+	}
+	r := interrupt("cp", "m:/big", "slow:/copy")
+	if r.code != exitFailure || !strings.Contains(r.stderr, "interrupted; finish it with 'yard queue resume 1'") {
+		t.Fatalf("interrupted copy: %+v", r)
 	}
 	r = h.exec(t.Context(), "", false, "ls", "-a", "slow:/")
-	if r.code != exitOK || r.stdout != "" {
+	if r.code != exitOK || r.stdout != "copy.switchyard-partial\n" {
+		t.Errorf("after interrupt: %q", r.stdout)
+	}
+	r = h.exec(t.Context(), "", false, "queue", "list")
+	if r.code != exitOK || !strings.Contains(r.stdout, "1   interrupted  copy") {
+		t.Errorf("queue list: %+v", r)
+	}
+	latency.Store(0)
+	r = h.exec(t.Context(), "", false, "queue", "resume", "1")
+	if r.code != exitOK {
+		t.Fatalf("resume: %+v", r)
+	}
+	r = h.exec(t.Context(), "", false, "cat", "slow:/copy")
+	if r.stdout != data {
+		t.Errorf("resumed copy has %d bytes, want %d", len(r.stdout), len(data))
+	}
+	r = h.exec(t.Context(), "", false, "queue", "resume", "1")
+	if r.code != exitFailure || !strings.Contains(r.stderr, "job 1 is completed") {
+		t.Errorf("resuming a completed job: %+v", r)
+	}
+
+	latency.Store(int64(20 * time.Millisecond))
+	r = interrupt("cp", "m:/big", "slow:/again")
+	if r.code != exitFailure {
+		t.Fatalf("interrupted copy: %+v", r)
+	}
+	r = h.exec(t.Context(), "", false, "queue", "cancel", "2")
+	if r.code != exitOK {
+		t.Fatalf("cancel: %+v", r)
+	}
+	latency.Store(0)
+	r = h.exec(t.Context(), "", false, "ls", "-a", "slow:/")
+	if r.stdout != "copy\n" {
 		t.Errorf("after cancel: %q", r.stdout)
+	}
+	r = h.exec(t.Context(), "", false, "queue", "cancel", "9")
+	if r.code != exitFailure || !strings.Contains(r.stderr, "no job 9") {
+		t.Errorf("cancel unknown: %+v", r)
 	}
 }
 

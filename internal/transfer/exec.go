@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net"
+	"slices"
 	"syscall"
 	"time"
 
@@ -42,23 +43,47 @@ func (j *job) run(t *task) {
 
 	var err error
 	if h := j.r.opts.hooks.exec; h != nil {
-		err = h(t, func() error { return j.exec(ctx, t) })
+		err = h(t, func() error { return j.start(ctx, t) })
 	} else {
-		err = j.exec(ctx, t)
+		err = j.start(ctx, t)
 	}
 	cause := context.Cause(ctx)
 	cancel(nil)
 
+	var save *TaskRecord
 	j.r.mu.Lock()
-	defer j.r.mu.Unlock()
+	defer func() {
+		j.r.mu.Unlock()
+		if save != nil {
+			j.saveTask(*save)
+			j.writes.Done()
+		}
+	}()
+	record := func(s TaskRecordState, err error) {
+		if j.r.opts.Store == nil || j.dryRun() || t.op == opSetAttrs && s == RecordDone {
+			return
+		}
+		rec := TaskRecord{Key: taskKey(t), State: s}
+		if t.replay != nil {
+			rec.Action, rec.Resolved = t.replay.Action, t.replay.Resolved
+		}
+		rec.Partial = t.partial
+		if err != nil {
+			rec.Err = err.Error()
+		}
+		save = &rec
+		j.writes.Add(1) // before finishLocked, which may start finalize
+	}
 	j.r.takeSites(t, -1)
 	j.r.work.Broadcast()
 	t.cancel = nil
 	var skip skipError
 	switch {
 	case err == nil:
+		record(RecordDone, nil)
 		j.finishLocked(t, outcomeDone, nil)
 	case errors.As(err, &skip):
+		record(RecordSkipped, skip.err)
 		j.recordLocked(t, skip.err, true)
 		j.finishLocked(t, outcomeSkipped, nil)
 	case j.canceled:
@@ -78,6 +103,7 @@ func (j *job) run(t *task) {
 		if t.partial != "" {
 			j.orphans = append(j.orphans, partialRef{t.dstSite, t.partial})
 		}
+		record(RecordSkipped, nil)
 		j.finishLocked(t, outcomeSkipped, nil)
 	case retryable(err) && t.attempts <= j.r.opts.MaxRetries:
 		j.rollbackBytes(t)
@@ -93,10 +119,57 @@ func (j *job) run(t *task) {
 		})
 	default:
 		j.rollbackBytes(t)
+		record(RecordFailed, err)
 		j.finishLocked(t, outcomeFailed, err)
 	}
 	j.dirty.Store(true)
 	j.updateStateLocked()
+}
+
+// start runs t unless an earlier run already finished it; a task that had started
+// replays its recorded decisions.
+func (j *job) start(ctx context.Context, t *task) error {
+	if j.dryRun() {
+		return nil
+	}
+	if rec, ok := j.records[taskKey(t)]; ok {
+		switch rec.State {
+		case RecordDone:
+			j.setBytes(t, t.size)
+			return nil
+		case RecordSkipped:
+			return errSkip
+		case RecordRunning, RecordFailed:
+			t.replay = &rec
+		}
+	}
+	return j.exec(ctx, t)
+}
+
+// recordStart records t's conflict decision before it changes anything, so a later run
+// replays the decision instead of making it again. The task must not go on if this
+// fails.
+func (j *job) recordStart(t *task, res resolution, partial string) error {
+	action := map[conflictAction]string{actWrite: "write", actOverwrite: "overwrite", actContinue: "continue"}[res.action]
+	t.replay = &TaskRecord{Key: taskKey(t), State: RecordRunning, Action: action, Resolved: res.path, Partial: partial}
+	st := j.r.opts.Store
+	if st == nil || j.dryRun() {
+		return nil
+	}
+	if err := st.SaveTask(j.id, *t.replay); err != nil {
+		return fmt.Errorf("record task: %w", err)
+	}
+	return nil
+}
+
+// replayed returns the resolution recorded for t by an earlier run, if any.
+func replayed(t *task) (resolution, bool) {
+	rp := t.replay
+	if rp == nil || rp.Action == "" {
+		return resolution{}, false
+	}
+	a := map[string]conflictAction{"write": actWrite, "overwrite": actOverwrite, "continue": actContinue}[rp.Action]
+	return resolution{action: a, path: rp.Resolved}, true
 }
 
 // rollbackBytes removes an unfinished task's bytes from the job's progress.
@@ -118,6 +191,9 @@ type countWriter struct {
 }
 
 func (c countWriter) Write(b []byte) (int, error) {
+	if c.j.stopping.Load() {
+		return 0, errInterrupted
+	}
 	n, err := c.w.Write(b)
 	c.t.bytes.Add(int64(n))
 	c.j.bytesDone.Add(int64(n))
@@ -170,6 +246,11 @@ func (j *job) exec(ctx context.Context, t *task) error {
 	if err != nil {
 		return err
 	}
+	if t.keepPath != "" {
+		if kept, err := j.stillInSource(ctx, t); err != nil || kept {
+			return err
+		}
+	}
 	switch t.op {
 	case opMkdir:
 		return j.mkdir(ctx, c.dst, t)
@@ -182,7 +263,10 @@ func (j *job) exec(ctx context.Context, t *task) error {
 	case opRemove:
 		return remove(ctx, c.src, t)
 	case opRemoveAll:
-		return vfs.RemoveAll(ctx, c.src, t.srcPath)
+		if err := vfs.RemoveAll(ctx, c.src, t.srcPath); !errors.Is(err, vfs.ErrNotExist) {
+			return err
+		}
+		return nil
 	case opTrash:
 		return j.trash(ctx, c.src, t)
 	case opSetAttrs:
@@ -191,6 +275,24 @@ func (j *job) exec(ctx context.Context, t *task) error {
 		return j.download(ctx, c.dst, t)
 	}
 	return fmt.Errorf("unknown task op %d", t.op)
+}
+
+// stillInSource checks a mirror deletion again: if the source now has the entry, the
+// deletion is skipped.
+func (j *job) stillInSource(ctx context.Context, t *task) (bool, error) {
+	fsys, release, err := j.r.opts.Conns.Acquire(ctx, t.keepSite)
+	if err != nil {
+		return false, err
+	}
+	defer release()
+	_, err = fsys.Stat(ctx, t.keepPath)
+	switch {
+	case err == nil:
+		return true, skipError{fmt.Errorf("%s is in the source now", t.keepPath)}
+	case errors.Is(err, vfs.ErrNotExist):
+		return false, nil
+	}
+	return false, err
 }
 
 func (j *job) mkdir(ctx context.Context, dst vfs.FS, t *task) error {
@@ -243,24 +345,22 @@ func (j *job) createOptions(src vfs.Entry, offset int64) vfs.CreateOptions {
 
 // copyFile copies one file, resolving a conflict at the destination first.
 func (j *job) copyFile(ctx context.Context, c *taskConns, t *task) error {
-	final := t.dstPath
-	res := resolution{action: actWrite, path: final}
-	if de, err := c.dst.Stat(ctx, final); err == nil {
-		if res, err = j.resolveConflict(ctx, c, t, de); err != nil {
-			return err
-		}
-	} else if !errors.Is(err, vfs.ErrNotExist) {
+	res, done, err := j.copyResolution(ctx, c, t)
+	if err != nil || done {
 		return err
 	}
 	switch res.action {
 	case actSkip:
 		return errSkip
 	case actContinue:
+		if err := j.recordStart(t, res, ""); err != nil {
+			return err
+		}
 		if err := j.stream(ctx, c, t, res.path, res.offset); err != nil {
 			return err
 		}
 	default:
-		if err := j.write(ctx, c, t, res.path, res.action == actOverwrite); err != nil {
+		if err := j.write(ctx, c, t, res); err != nil {
 			return err
 		}
 	}
@@ -270,10 +370,83 @@ func (j *job) copyFile(ctx context.Context, c *taskConns, t *task) error {
 	return nil
 }
 
-// write copies t's source to dstPath, through a partial file when the destination can
+// copyResolution decides where and how t writes. On replay it reuses the recorded
+// decision, and reports done when the earlier run got as far as the final file.
+func (j *job) copyResolution(ctx context.Context, c *taskConns, t *task) (res resolution, done bool, err error) {
+	if rp, ok := replayed(t); ok {
+		if t.move {
+			if _, err := c.src.Stat(ctx, t.srcPath); errors.Is(err, vfs.ErrNotExist) {
+				// The earlier run removed the source, which it does only after verifying.
+				if _, err := c.dst.Stat(ctx, rp.path); err != nil {
+					return resolution{}, false, err
+				}
+				j.setBytes(t, t.size)
+				return resolution{}, true, nil
+			}
+		}
+		de, err := c.dst.Stat(ctx, rp.path)
+		switch {
+		case errors.Is(err, vfs.ErrNotExist):
+			return rp, false, nil
+		case err != nil:
+			return resolution{}, false, err
+		case rp.action == actContinue:
+			if de.Size > t.src.Size {
+				return resolution{}, false, fmt.Errorf("continue %s: destination is larger than the source: %w", de.Path, vfs.ErrExist)
+			}
+			rp.offset = de.Size
+			return rp, false, nil
+		case j.complete(t, de):
+			j.setBytes(t, t.size)
+			if t.move {
+				return resolution{}, true, j.removeMovedSource(ctx, c, t, rp.path)
+			}
+			return resolution{}, true, nil
+		}
+		// The file there is an unfinished write of the earlier run, or the file it was
+		// replacing.
+		rp.action = actOverwrite
+		return rp, false, nil
+	}
+	res = resolution{action: actWrite, path: t.dstPath}
+	de, err := c.dst.Stat(ctx, t.dstPath)
+	switch {
+	case errors.Is(err, vfs.ErrNotExist):
+		return res, false, nil
+	case err != nil:
+		return resolution{}, false, err
+	case t.sync:
+		if de.IsDir() {
+			return resolution{}, false, vfs.PathError("copy", de.Path, errors.Join(vfs.ErrIsDir, errors.New("won't replace a directory")))
+		}
+		if t.checkHash && de.Size == t.src.Size {
+			same, err := sameHash(ctx, c.src, t.srcPath, c.dst, de.Path)
+			if err != nil {
+				return resolution{}, false, err
+			}
+			if same {
+				return resolution{action: actSkip}, false, nil
+			}
+		}
+		return resolution{action: actOverwrite, path: de.Path}, false, nil
+	}
+	res, err = j.resolveConflict(ctx, c, t, de)
+	return res, false, err
+}
+
+// complete reports whether de looks like a finished copy of t's source.
+func (j *job) complete(t *task, de vfs.Entry) bool {
+	return de.Type == vfs.TypeFile && de.Size == t.src.Size && (j.spec.NoModTime || sameTime(de.ModTime, t.src.ModTime))
+}
+
+// write copies t's source to res.path, through a partial file when the destination can
 // rename, or server-side when the destination can copy from the source.
-func (j *job) write(ctx context.Context, c *taskConns, t *task, dstPath string, overwrite bool) error {
+func (j *job) write(ctx context.Context, c *taskConns, t *task, res resolution) error {
+	dstPath, overwrite := res.path, res.action == actOverwrite
 	if cp, ok := c.dst.(vfs.Copier); ok && cp.CanCopyFrom(c.src) {
+		if err := j.recordStart(t, res, ""); err != nil {
+			return err
+		}
 		if err := cp.CopyFrom(ctx, c.src, t.srcPath, dstPath); err != nil {
 			return err
 		}
@@ -282,6 +455,9 @@ func (j *job) write(ctx context.Context, c *taskConns, t *task, dstPath string, 
 	}
 	renamer, ok := c.dst.(vfs.Renamer)
 	if !ok {
+		if err := j.recordStart(t, res, ""); err != nil {
+			return err
+		}
 		return j.stream(ctx, c, t, dstPath, 0)
 	}
 	partial := dstPath + j.r.opts.PartialSuffix
@@ -289,8 +465,17 @@ func (j *job) write(ctx context.Context, c *taskConns, t *task, dstPath string, 
 	if pe, err := c.dst.Stat(ctx, partial); err == nil && pe.Type == vfs.TypeFile && pe.Size <= t.size &&
 		c.src.Info().Caps.OpenOffset && c.dst.Info().Caps.CreateOffset {
 		offset = pe.Size
+		if ok, err := tailMatches(ctx, c, t.srcPath, partial, offset); err != nil {
+			return err
+		} else if !ok {
+			j.log.Info("partial file differs from the source; starting over", "path", partial)
+			offset = 0
+		}
 	}
 	j.trackPartial(t, partial, true)
+	if err := j.recordStart(t, res, partial); err != nil {
+		return err
+	}
 	if err := j.stream(ctx, c, t, partial, offset); err != nil {
 		return err
 	}
@@ -339,13 +524,79 @@ func (j *job) stream(ctx context.Context, c *taskConns, t *task, dstPath string,
 	buf := make([]byte, 256<<10)
 	if _, err := io.CopyBuffer(countWriter{w: w, j: j, t: t}, r, buf); err != nil {
 		if dstPath != t.dstPath && ctx.Err() == nil {
-			w.Close() // keep the partial for a retry; the copy error is the one to report
+			w.Close() // keep the partial for a retry or resume; the copy error is the one to report
 		} else {
 			w.Abort() //nolint:errcheck // the copy error is the one worth reporting
 		}
 		return err
 	}
 	return w.Close()
+}
+
+// tailMatches compares the last bytes before offset of the source and a partial file, so
+// a resume doesn't append to a partial that came from a different version of the source.
+func tailMatches(ctx context.Context, c *taskConns, srcPath, partial string, offset int64) (bool, error) {
+	n := min(offset, tailCheck)
+	a, err := readRange(ctx, c.src, srcPath, offset-n, n)
+	if err != nil {
+		return false, err
+	}
+	b, err := readRange(ctx, c.dst, partial, offset-n, n)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Equal(a, b), nil
+}
+
+// sameHash reports whether two files have the same checksum. It uses an algorithm both
+// backends compute, preferring cheap ones, and otherwise reads a file through the client.
+func sameHash(ctx context.Context, a vfs.FS, ap string, b vfs.FS, bp string) (bool, error) {
+	algo := negotiateHash(a, b)
+	x, err := vfs.Hash(ctx, a, ap, algo)
+	if err != nil {
+		return false, err
+	}
+	y, err := vfs.Hash(ctx, b, bp, algo)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Equal(x, y), nil
+}
+
+// negotiateHash picks the algorithm two backends compare files by: one both compute
+// without the client reading (cheapest first, in vfs.HashPreference order), else one
+// either side computes, else SHA-256 read through the client.
+func negotiateHash(a, b vfs.FS) vfs.HashAlgo {
+	algos := func(f vfs.FS) ([]vfs.HashAlgo, vfs.HashCost) {
+		if h, ok := f.(vfs.Hasher); ok {
+			return h.HashAlgos(), h.HashCost()
+		}
+		return nil, vfs.CostRead
+	}
+	aa, ac := algos(a)
+	ba, bc := algos(b)
+	var common []vfs.HashAlgo
+	for _, algo := range vfs.HashPreference {
+		if slices.Contains(aa, algo) && slices.Contains(ba, algo) {
+			common = append(common, algo)
+		}
+	}
+	if len(common) > 0 {
+		return common[0]
+	}
+	// One side computes it; the other reads. Prefer the side whose hashes are cheaper.
+	first, second := aa, ba
+	if bc < ac {
+		first, second = ba, aa
+	}
+	for _, list := range [][]vfs.HashAlgo{first, second} {
+		for _, algo := range vfs.HashPreference {
+			if slices.Contains(list, algo) {
+				return algo
+			}
+		}
+	}
+	return vfs.HashSHA256
 }
 
 // removeMovedSource deletes a moved file's source once the copy at dstPath checks out.
@@ -412,28 +663,56 @@ func (j *job) symlink(ctx context.Context, c *taskConns, t *task) error {
 		}
 	}
 	dstPath := t.dstPath
-	if de, err := c.dst.Stat(ctx, dstPath); err == nil {
-		res, err := j.resolveConflict(ctx, c, t, de)
-		if err != nil {
+	if rp, ok := replayed(t); ok {
+		dstPath = rp.path
+		de, err := c.dst.Stat(ctx, dstPath)
+		switch {
+		case err == nil && de.Type == vfs.TypeSymlink && de.Target == target:
+			return j.finishSymlink(ctx, c, t) // the earlier run made it
+		case err == nil && rp.action == actOverwrite:
+			if err := c.dst.Remove(ctx, dstPath); err != nil {
+				return err
+			}
+		case err != nil && !errors.Is(err, vfs.ErrNotExist):
 			return err
+		}
+	} else if de, err := c.dst.Stat(ctx, dstPath); err == nil {
+		res := resolution{action: actOverwrite, path: dstPath}
+		if !t.sync {
+			if res, err = j.resolveConflict(ctx, c, t, de); err != nil {
+				return err
+			}
 		}
 		switch res.action {
 		case actSkip:
 			return errSkip
-		case actOverwrite:
+		case actContinue:
+			return vfs.PathError("symlink", dstPath, vfs.ErrExist)
+		}
+		if err := j.recordStart(t, res, ""); err != nil {
+			return err
+		}
+		if res.action == actOverwrite {
 			if err := c.dst.Remove(ctx, dstPath); err != nil {
 				return err
 			}
-		case actContinue:
-			return vfs.PathError("symlink", dstPath, vfs.ErrExist)
 		}
 		dstPath = res.path
 	} else if !errors.Is(err, vfs.ErrNotExist) {
 		return err
+	} else {
+		if err := j.recordStart(t, resolution{action: actWrite, path: dstPath}, ""); err != nil {
+			return err
+		}
 	}
 	if err := c.dst.(vfs.Symlinker).Symlink(ctx, target, dstPath); err != nil {
 		return err
 	}
+	return j.finishSymlink(ctx, c, t)
+}
+
+// finishSymlink removes a moved link's source.
+func (j *job) finishSymlink(ctx context.Context, c *taskConns, t *task) error {
 	if t.move {
 		if err := c.src.Remove(ctx, t.srcPath); err != nil && !errors.Is(err, vfs.ErrNotExist) {
 			return err
@@ -445,7 +724,17 @@ func (j *job) symlink(ctx context.Context, c *taskConns, t *task) error {
 // rename moves an entry within a site. When the backend can't rename it (across devices,
 // for example), the entry is planned again as a copy and delete.
 func (j *job) rename(ctx context.Context, c *taskConns, t *task) error {
-	r := c.src.(vfs.Renamer)
+	if rp, ok := replayed(t); ok {
+		if _, err := c.src.Stat(ctx, t.srcPath); errors.Is(err, vfs.ErrNotExist) {
+			// The earlier run renamed it.
+			if _, err := c.dst.Stat(ctx, rp.path); err != nil {
+				return err
+			}
+			j.setBytes(t, t.size)
+			return nil
+		}
+		return j.renameTo(ctx, c, t, rp)
+	}
 	dstPath := t.dstPath
 	overwrite := false
 	de, err := c.dst.Stat(ctx, dstPath)
@@ -472,10 +761,23 @@ func (j *job) rename(ctx context.Context, c *taskConns, t *task) error {
 	case !errors.Is(err, vfs.ErrNotExist):
 		return err
 	}
+	res := resolution{action: actWrite, path: dstPath}
 	if overwrite {
-		err = vfs.RenameReplace(ctx, c.src, t.srcPath, dstPath)
+		res.action = actOverwrite
+	}
+	if err := j.recordStart(t, res, ""); err != nil {
+		return err
+	}
+	return j.renameTo(ctx, c, t, res)
+}
+
+// renameTo renames t's source as res decided.
+func (j *job) renameTo(ctx context.Context, c *taskConns, t *task, res resolution) error {
+	var err error
+	if res.action == actOverwrite {
+		err = vfs.RenameReplace(ctx, c.src, t.srcPath, res.path)
 	} else {
-		err = r.Rename(ctx, t.srcPath, dstPath, vfs.RenameOptions{})
+		err = c.src.(vfs.Renamer).Rename(ctx, t.srcPath, res.path, vfs.RenameOptions{})
 	}
 	if errors.Is(err, vfs.ErrNotSupported) {
 		return j.replan(ctx, c, t)
@@ -527,6 +829,9 @@ func sameEntry(t *task, de vfs.Entry) bool {
 }
 
 func (j *job) trash(ctx context.Context, fsys vfs.FS, t *task) error {
+	if _, err := fsys.Stat(ctx, t.srcPath); errors.Is(err, vfs.ErrNotExist) {
+		return nil // gone already, perhaps trashed by an earlier run
+	}
 	if tr, ok := fsys.(vfs.Trasher); ok {
 		can, err := tr.CanTrash(ctx, t.srcPath)
 		if err != nil {
@@ -575,6 +880,13 @@ func (j *job) ask(ctx context.Context, q registry.Prompt) (registry.Answer, erro
 		return ans, nil
 	}
 	ans, err := j.r.prompt(ctx, j.id, q)
+	if errors.Is(err, registry.ErrNoAnswer) && j.r.opts.Store != nil {
+		// Wait for someone to answer: the job stops and resumes once given the answer.
+		j.r.mu.Lock()
+		j.interruptLocked(StateNeedsInput, q.Title+": "+q.Message)
+		j.r.mu.Unlock()
+		return ans, errInterrupted
+	}
 	if err != nil {
 		return ans, err
 	}

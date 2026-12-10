@@ -2,6 +2,7 @@ $ yard mkdir m:/d
 
 $ yard cp -r m:/s flaky:/d
 ! yard: copy /s/b: permission denied
+! yard: retry the failed items with 'yard queue resume 1'
 ! yard: 1 item failed
 [exit 3]
 
@@ -11,9 +12,10 @@ c
 
 $ yard --json cp m:/s/b flaky:/d/b2
 {
-  "id": "1",
+  "id": "2",
   "kind": "copy",
   "state": "failed",
+  "resumable": true,
   "files": 0,
   "bytes": 0,
   "skipped": 0,

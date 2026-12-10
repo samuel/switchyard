@@ -13,6 +13,7 @@ $ yard ls -a
 $ yard rm notrash:/x
 ! yard: trash /x: no trash available: unsupported operation
 ! yard: use --permanent, or --trash-fallback=permanent, to delete where there is no trash
+! yard: retry the failed items with 'yard queue resume 3'
 ! yard: 1 item failed
 [exit 1]
 
@@ -21,6 +22,7 @@ $ yard rm --trash-fallback=permanent notrash:/x
 $ yard rm --trash-fallback=fail notrash:/y
 ! yard: trash /y: no trash available: unsupported operation
 ! yard: use --permanent, or --trash-fallback=permanent, to delete where there is no trash
+! yard: retry the failed items with 'yard queue resume 5'
 ! yard: 1 item failed
 [exit 1]
 

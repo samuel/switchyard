@@ -36,6 +36,8 @@ yard cp -r photos backup:/2026          # copy into a configured site
 yard mv draft.txt final.txt             # rename
 yard rm old.log                         # move to the trash
 yard rm -r --permanent build            # delete for good
+yard sync --mirror photos backup:/photos # make backup:/photos match photos
+yard queue resume 3                     # finish an interrupted job
 yard sites add backup file:///Volumes/Backup
 ```
 
@@ -53,6 +55,8 @@ Locations are local paths (relative to the working directory), configured sites 
 | `mv <source>... <destination>` | Move or rename; across sites it copies, verifies, then deletes |
 | `put` / `get` | `cp` with local sources / a local destination |
 | `rm [-r] [--permanent] <location>...` | Move to the trash, or delete permanently |
+| `sync [--mirror] [--dry-run] <source> <destination>` | Copy new and changed files; `--mirror` also deletes extras |
+| `queue [list\|cancel\|resume]` | List, cancel, or resume jobs |
 | `actions <location>` | List a site's custom actions |
 | `action <location>... <id> [--param k=v]...` | Run a custom action |
 | `sites [list\|add\|rm\|test]` | Manage configured sites |
@@ -61,7 +65,24 @@ Locations are local paths (relative to the working directory), configured sites 
 `skip-same`, `newer`, `rename`, `continue`, or `fail`; the default is `fail`, or `ask` with
 `--interactive`) and `--symlinks` (`preserve`, `follow`, or `skip`). `rm` takes
 `--trash-fallback` (`ask`, `permanent`, or `fail`) for locations without a trash. Progress
-shows on stderr when it is a terminal; Ctrl-C cancels the running job.
+shows on stderr when it is a terminal.
+
+`sync` makes the destination directory match the source directory's contents. Files count
+as unchanged when size and modification time match (`--compare=size-mtime`, the default),
+when size and checksum match (`hash`), or by size alone (`size`). `--mirror` also deletes
+destination entries the source lacks, to the trash unless `--permanent` (following
+`[delete]` in the config, like `rm`). A mirror deletes nothing under a source directory it
+couldn't list, refuses when the source is empty or missing (`--allow-empty-source`
+overrides), and with `--max-delete N` fails before deleting anything if it would delete
+more than N entries. `--dry-run` prints what would change.
+
+Jobs are kept in a job database in the state directory. Ctrl-C, or the process dying,
+leaves the job interrupted; `yard queue resume <id>` finishes it without repeating
+finished work, continuing partly copied files where they stopped. A job that failed can be
+resumed the same way to retry its failed items, optionally with a different
+`--on-conflict` or `--trash-fallback`. `yard queue cancel <id>` gives up on a stopped job
+and removes its partial files. `queue list` shows unfinished jobs (`-a` includes finished
+ones, which are kept for a week); jobs running in another process are not listed.
 
 Global flags:
 
@@ -107,7 +128,7 @@ from `SWITCHYARD_SECRET_<NAME>` in the environment, which takes precedence.
 | Purpose | macOS | Linux |
 |---|---|---|
 | Config | `~/Library/Application Support/switchyard` | `$XDG_CONFIG_HOME/switchyard` (`~/.config/switchyard`) |
-| State | `~/Library/Application Support/switchyard/state` | `$XDG_STATE_HOME/switchyard` (`~/.local/state/switchyard`) |
+| State (job database `jobs.db`) | `~/Library/Application Support/switchyard/state` | `$XDG_STATE_HOME/switchyard` (`~/.local/state/switchyard`) |
 | Logs | `~/Library/Logs/switchyard` | `$XDG_STATE_HOME/switchyard/logs` |
 | Cache | `~/Library/Caches/switchyard` | `$XDG_CACHE_HOME/switchyard` (`~/.cache/switchyard`) |
 

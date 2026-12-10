@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"iter"
 	"log/slog"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"samuelks.com/switchyard/internal/secret"
 	"samuelks.com/switchyard/internal/vfs"
 	"samuelks.com/switchyard/internal/vfs/registry"
 )
@@ -22,6 +25,10 @@ var ErrClosed = errors.New("transfer engine closed")
 
 // ErrUnknownJob is returned for a job ID the runner doesn't know.
 var ErrUnknownJob = errors.New("unknown job")
+
+// ErrNeedsInput is returned when a job can't restart without more input, such as secret
+// options that were not stored.
+var ErrNeedsInput = errors.New("job needs input")
 
 // Conns gives the runner connections to sites.
 type Conns interface {
@@ -42,6 +49,9 @@ type Options struct {
 	ProgressInterval time.Duration // progress event interval; default 100ms
 	HTTPClient       *http.Client  // for downloads; default http.DefaultClient
 	Logger           *slog.Logger  // default slog.Default()
+	// Store persists jobs so interrupted ones can resume. Nil means jobs are ephemeral.
+	// The runner doesn't close it.
+	Store Store
 	// Prompter answers prompts while no subscriber answers them, for a frontend in the
 	// same process. Calls are serialized. Nil means such prompts fail with
 	// registry.ErrNoAnswer.
@@ -95,6 +105,7 @@ type Runner struct {
 	log    *slog.Logger
 	ctx    context.Context
 	cancel context.CancelFunc
+	stop   chan struct{} // closed by Close
 	wg     sync.WaitGroup
 
 	localPrompt sync.Mutex // serializes Options.Prompter calls
@@ -128,6 +139,10 @@ func New(opts Options) *Runner {
 		prompts:  make(map[PromptID]*pendingPrompt),
 	}
 	r.work = sync.NewCond(&r.mu)
+	r.stop = make(chan struct{})
+	if opts.Store != nil {
+		r.load()
+	}
 	r.wg.Add(opts.Workers + 1)
 	for range opts.Workers {
 		go r.worker()
@@ -145,10 +160,27 @@ func (r *Runner) Close() error {
 	}
 	r.closed = true
 	for _, j := range r.jobs {
-		j.cancelLocked(errJobCanceled)
+		if r.opts.Store != nil {
+			j.interruptLocked(StateInterrupted, "")
+		} else {
+			j.cancelLocked(errJobCanceled)
+		}
 	}
 	r.work.Broadcast()
 	r.mu.Unlock()
+	close(r.stop)
+	if r.opts.Store != nil {
+		// Interrupted jobs get a moment to stop on their own and keep their partials.
+		done := make(chan struct{})
+		go func() {
+			r.wg.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(interruptGrace):
+		}
+	}
 	r.cancel()
 	r.wg.Wait()
 	r.mu.Lock()
@@ -172,8 +204,22 @@ func (r *Runner) Submit(spec Spec) (JobID, error) {
 	if r.closed {
 		return "", ErrClosed
 	}
-	r.nextJob++
-	j := newJob(r, JobID(strconv.FormatUint(r.nextJob, 10)), r.nextJob, spec)
+	seq := r.nextJob + 1
+	st := r.opts.Store
+	if st != nil {
+		// Processes sharing a store take IDs from it.
+		var err error
+		if seq, err = st.NextSeq(); err != nil {
+			return "", fmt.Errorf("save job: %w", err)
+		}
+	}
+	r.nextJob = max(r.nextJob, seq)
+	j := newJob(r, JobID(strconv.FormatUint(seq, 10)), seq, spec)
+	if st != nil {
+		if err := st.SaveJob(j.recordOfLocked()); err != nil {
+			return "", fmt.Errorf("save job: %w", err)
+		}
+	}
 	r.jobs = append(r.jobs, j)
 	r.byID[j.id] = j
 	j.log.Info("job submitted", "kind", spec.Kind, "sources", len(spec.Sources))
@@ -214,7 +260,7 @@ func (r *Runner) Control(id JobID, op JobOp) error {
 		return fmt.Errorf("job %s: %w", id, ErrUnknownJob)
 	}
 	if j.final {
-		return fmt.Errorf("job %s is %s: %w", id, j.state, vfs.ErrInvalid)
+		return r.controlStoppedLocked(j, op)
 	}
 	if op.Task != 0 {
 		return j.controlTaskLocked(op)
@@ -226,6 +272,12 @@ func (r *Runner) Control(id JobID, op JobOp) error {
 		j.resumeLocked()
 	case OpCancel:
 		j.cancelLocked(errJobCanceled)
+	case OpInterrupt:
+		if r.opts.Store == nil {
+			j.cancelLocked(errJobCanceled)
+		} else {
+			j.interruptLocked(StateInterrupted, "")
+		}
 	case OpPriority:
 		j.priority = op.Priority
 		j.emitLocked()
@@ -310,7 +362,7 @@ func (r *Runner) ticker() {
 	defer tick.Stop()
 	for {
 		select {
-		case <-r.ctx.Done():
+		case <-r.stop:
 			return
 		case now := <-tick.C:
 			r.mu.Lock()
@@ -579,4 +631,152 @@ func (r *Runner) AnswerPrompt(id PromptID, ans registry.Answer) error {
 	default:
 		return fmt.Errorf("prompt %s already answered: %w", id, vfs.ErrInvalid)
 	}
+}
+
+// load reads stored jobs. Jobs that were active when their engine stopped become
+// interrupted; the runner never restarts them on its own.
+func (r *Runner) load() {
+	recs, err := r.opts.Store.LoadJobs()
+	if err != nil {
+		r.log.Warn("loading jobs", "err", err)
+		return
+	}
+	slices.SortFunc(recs, func(a, b JobRecord) int { return cmp.Compare(a.Seq, b.Seq) })
+	for _, rec := range recs {
+		j := newJob(r, rec.ID, rec.Seq, rec.Spec)
+		j.final = true
+		j.state = rec.State
+		j.priority = rec.Priority
+		j.secretKeys = rec.SecretKeys
+		j.answers = maps.Clone(rec.Answers)
+		if j.answers == nil {
+			j.answers = make(map[string]registry.Answer)
+		}
+		j.progress = rec.Progress
+		j.bytesDone.Store(rec.Progress.Bytes)
+		j.errors, j.errCount, j.jobErr, j.input = rec.Errors, rec.ErrorCount, rec.Err, rec.Input
+		j.created, j.startedAt, j.finished = rec.Created, rec.Started, rec.Finished
+		j.cancel(context.Canceled)
+		if !j.state.Done() && j.state != StateNeedsInput && j.state != StateInterrupted {
+			j.state = StateInterrupted
+			if err := r.opts.Store.SaveJob(j.recordOfLocked()); err != nil {
+				r.log.Warn("saving job", "job", string(j.id), "err", err)
+			}
+		}
+		r.jobs = append(r.jobs, j)
+		r.byID[j.id] = j
+		r.nextJob = max(r.nextJob, rec.Seq)
+	}
+}
+
+// resumable reports whether a stopped job can restart.
+func resumable(s State) bool {
+	return s == StateInterrupted || s == StateNeedsInput || s == StateFailed
+}
+
+// controlStoppedLocked handles a control request for a job that isn't running.
+func (r *Runner) controlStoppedLocked(j *job, op JobOp) error {
+	switch {
+	case op.Task != 0:
+	case op.Kind == OpResume && resumable(j.state) && r.opts.Store != nil:
+		return r.restartLocked(j, op)
+	case op.Kind == OpCancel && resumable(j.state):
+		r.discardLocked(j)
+		return nil
+	}
+	return fmt.Errorf("job %s is %s: %w", j.id, j.state, vfs.ErrInvalid)
+}
+
+// restartLocked runs a stopped job again. Tasks recorded as done are not repeated, and
+// tasks that had started replay their recorded decisions.
+func (r *Runner) restartLocked(old *job, op JobOp) error {
+	if r.closed {
+		return ErrClosed
+	}
+	spec := old.spec
+	if op.Conflict != nil {
+		spec.Conflict = *op.Conflict
+	}
+	if op.TrashFallback != nil {
+		spec.TrashFallback = *op.TrashFallback
+	}
+	if len(op.Secrets) > 0 {
+		spec.Secrets = maps.Clone(spec.Secrets)
+		if spec.Secrets == nil {
+			spec.Secrets = make(map[string]secret.Value, len(op.Secrets))
+		}
+		maps.Copy(spec.Secrets, op.Secrets)
+	}
+	var missing []string
+	for _, k := range old.secretKeys {
+		if spec.Secrets[k].IsZero() {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("job %s: secret options %s must be given again: %w", old.id, strings.Join(missing, ", "), ErrNeedsInput)
+	}
+	recs, err := r.opts.Store.LoadTasks(old.id)
+	if err != nil {
+		return fmt.Errorf("job %s: load tasks: %w", old.id, err)
+	}
+	j := newJob(r, old.id, old.seq, spec)
+	j.priority = old.priority
+	j.created = old.created
+	j.answers = maps.Clone(old.answers)
+	j.records = make(map[TaskKey]TaskRecord, len(recs))
+	for _, rec := range recs {
+		j.records[rec.Key] = rec
+		if rec.Partial != "" && (rec.State == RecordRunning || rec.State == RecordFailed) {
+			j.partials[partialRef{spec.Dest.Site, rec.Partial}] = true
+		}
+	}
+	if err := r.opts.Store.SaveJob(j.recordOfLocked()); err != nil {
+		return fmt.Errorf("save job: %w", err)
+	}
+	i := slices.Index(r.jobs, old)
+	r.jobs[i] = j
+	r.byID[j.id] = j
+	j.log.Info("job resumed", "records", len(recs))
+	j.emitLocked()
+	j.planners++
+	r.wg.Go(j.plan)
+	r.work.Broadcast()
+	return nil
+}
+
+// discardLocked cancels a stopped job: its partial files are removed and it becomes
+// canceled.
+func (r *Runner) discardLocked(j *job) {
+	j.state = StateCanceled
+	j.finished = time.Now()
+	rec := j.recordOfLocked()
+	j.emitLocked()
+	st := r.opts.Store
+	if st == nil {
+		return
+	}
+	r.wg.Go(func() {
+		recs, err := st.LoadTasks(j.id)
+		if err != nil {
+			j.log.Warn("loading task records", "err", err)
+		}
+		// The runner may be closing; removal still gets its time.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 30*time.Second)
+		defer cancel()
+		for _, tr := range recs {
+			if tr.Partial == "" || tr.State == RecordDone {
+				continue
+			}
+			if err := j.removePartial(ctx, partialRef{rec.Spec.Dest.Site, tr.Partial}); err != nil {
+				j.log.Warn("removing partial file", "path", tr.Partial, "err", err)
+			}
+		}
+		if err := st.SaveJob(rec); err != nil {
+			j.log.Warn("saving job", "err", err)
+		}
+		if err := st.DeleteTasks(j.id); err != nil {
+			j.log.Warn("deleting task records", "err", err)
+		}
+	})
 }

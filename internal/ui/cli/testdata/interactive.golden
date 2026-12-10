@@ -48,6 +48,7 @@ y
 $ yard --interactive cp src/a dst
 ! yard: copy $DIR/work/dst/a: file already exists
 ! yard: use --on-conflict to overwrite, skip, or rename existing files
+! yard: retry the failed items with 'yard queue resume 5'
 ! yard: 1 item failed
 [exit 1]
 

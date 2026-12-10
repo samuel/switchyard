@@ -15,8 +15,10 @@ File commands:
   mkdir       Create directories
   mv          Move or rename files and directories
   put         Copy local files to a location
+  queue       List, resume, and cancel jobs
   rm          Move entries to the trash, or delete them
   stat        Show an entry's details
+  sync        Make a directory match another
 
 Configuration:
   sites       Manage configured sites
@@ -72,8 +74,10 @@ File commands:
   mkdir       Create directories
   mv          Move or rename files and directories
   put         Copy local files to a location
+  queue       List, resume, and cancel jobs
   rm          Move entries to the trash, or delete them
   stat        Show an entry's details
+  sync        Make a directory match another
 
 Configuration:
   sites       Manage configured sites

@@ -7,6 +7,7 @@ $ yard action dl:/ dl.get --dest out
 Ready
 ! yard: download $DIR/work/out/data.bin: file already exists
 ! yard: use --on-conflict to overwrite, skip, or rename existing files
+! yard: retry the failed items with 'yard queue resume 2'
 ! yard: 1 item failed
 [exit 1]
 
@@ -14,7 +15,7 @@ $ yard --json action dl:/ dl.get --dest out --on-conflict=rename
 {
   "message": "Ready",
   "download": {
-    "id": "1",
+    "id": "3",
     "kind": "download",
     "state": "completed",
     "files": 1,

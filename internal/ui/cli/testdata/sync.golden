@@ -1,0 +1,99 @@
+$ yard sync --dry-run src m:/dst
+update  m:/dst/changed
+copy    m:/dst/new
+
+$ yard sync --dry-run --mirror src m:/dst
+update  m:/dst/changed
+copy    m:/dst/new
+trash   m:/dst/extra
+trash   m:/dst/olddir
+
+$ yard --json sync --dry-run --mirror src m:/dst
+{
+  "plan": [
+    {
+      "op": "update",
+      "path": "/dst/changed",
+      "size": 3
+    },
+    {
+      "op": "copy",
+      "path": "/dst/new",
+      "size": 3
+    },
+    {
+      "op": "trash",
+      "path": "/dst/extra",
+      "size": 0
+    },
+    {
+      "op": "trash",
+      "path": "/dst/olddir",
+      "size": 0
+    }
+  ],
+  "total": 4
+}
+
+$ yard sync --mirror --max-delete=1 src m:/dst
+! yard: the mirror would delete 2 entries, more than the maximum of 1; nothing was deleted
+[exit 1]
+
+$ yard sync src m:/dst
+
+$ yard ls -R m:/dst
+changed
+extra
+new
+olddir
+olddir/y
+same
+sub
+sub/f
+
+$ yard sync --dry-run src m:/dst
+! Nothing to do
+
+$ yard sync --mirror --permanent src m:/dst
+
+$ yard ls -R m:/dst
+changed
+new
+same
+sub
+sub/f
+
+$ yard sync --mirror empty m:/dst
+! yard: the source is empty or missing but the destination is not; a mirror would delete everything (allow it with --allow-empty-source)
+[exit 1]
+
+$ yard sync --mirror --allow-empty-source --dry-run empty m:/dst
+trash   m:/dst/changed
+trash   m:/dst/new
+trash   m:/dst/same
+trash   m:/dst/sub
+
+$ yard sync src m:/dst/new/x
+! yard: destination: stat /dst/new/x: not a directory
+[exit 1]
+
+$ yard sync --max-delete=1 src m:/dst
+! yard: --max-delete and --allow-empty-source apply only with --mirror
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard sync --compare=bogus src m:/dst
+! yard: --compare: unknown compare mode "bogus" (want one of [size-mtime hash size])
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard queue bogus
+! yard: unknown command "bogus"
+! Run 'yard --help' for usage.
+[exit 2]
+
+$ yard queue resume
+! yard: expected 1 argument(s), got 0
+! Run 'yard --help' for usage.
+[exit 2]
+

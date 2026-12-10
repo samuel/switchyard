@@ -26,6 +26,7 @@ import (
 	"samuelks.com/switchyard/internal/paths"
 	"samuelks.com/switchyard/internal/secret"
 	"samuelks.com/switchyard/internal/transfer"
+	"samuelks.com/switchyard/internal/transfer/jobdb"
 	"samuelks.com/switchyard/internal/vfs"
 	"samuelks.com/switchyard/internal/vfs/registry"
 )
@@ -66,6 +67,7 @@ type env struct {
 	getenv     func(string) string
 	cwd        string
 	configDir  func() (string, error)
+	stateDir   func() (string, error) // holds the job database
 	secrets    secret.Store
 	registry   func() *registry.Registry
 	tz         *time.Location
@@ -108,6 +110,10 @@ func processEnv(stdout, stderr io.Writer) *env {
 		configDir: func() (string, error) {
 			d, err := paths.Resolve()
 			return d.Config, err
+		},
+		stateDir: func() (string, error) {
+			d, err := paths.Resolve()
+			return d.State, err
 		},
 		secrets: secret.System{Getenv: os.Getenv},
 		registry: func() *registry.Registry {
@@ -161,6 +167,7 @@ type app struct {
 	level     slog.Level
 	cfg       *config.Config
 	eng       *engine.Engine
+	jobs      *jobdb.DB
 	status    statusLine
 	lines     chan lineResult // stdin lines, once a prompt has read any
 	linesOnce sync.Once
@@ -206,8 +213,8 @@ func (a *app) rootCmd() *cobra.Command {
 	cmd.AddGroup(&cobra.Group{ID: "files", Title: "File commands:"}, &cobra.Group{ID: "config", Title: "Configuration:"})
 	for _, c := range []*cobra.Command{
 		a.lsCmd(), a.statCmd(), a.catCmd(), a.mkdirCmd(),
-		a.cpCmd("cp"), a.mvCmd(), a.cpCmd("put"), a.cpCmd("get"), a.rmCmd(),
-		a.actionsCmd(), a.actionCmd(),
+		a.cpCmd("cp"), a.mvCmd(), a.cpCmd("put"), a.cpCmd("get"), a.rmCmd(), a.syncCmd(),
+		a.actionsCmd(), a.actionCmd(), a.queueCmd(),
 	} {
 		c.GroupID = "files"
 		cmd.AddCommand(c)
@@ -271,6 +278,7 @@ func (a *app) engine() (*engine.Engine, error) {
 	if a.level < slog.LevelWarn {
 		topts.Logger = slog.Default()
 	}
+	topts.Store = a.openJobs()
 	a.eng = engine.New(engine.Options{
 		Registry:     a.registry(),
 		Resolve:      engine.Sites(cfg.SiteConfigs()),
@@ -286,6 +294,27 @@ func (a *app) close() {
 			slog.Warn("closing engine", "err", err)
 		}
 	}
+	if a.jobs != nil {
+		if err := a.jobs.Close(); err != nil {
+			slog.Warn("closing job database", "err", err)
+		}
+	}
+}
+
+// openJobs opens the job database. Without one, jobs run but can't resume.
+func (a *app) openJobs() transfer.Store {
+	dir, err := a.stateDir()
+	if err == nil {
+		err = os.MkdirAll(dir, 0o700)
+	}
+	if err == nil {
+		a.jobs, err = jobdb.Open(filepath.Join(dir, "jobs.db"), jobdb.Options{})
+	}
+	if err != nil {
+		fmt.Fprintf(a.stderr, "%s: warning: jobs won't be resumable: %v\n", a.name, err)
+		return nil
+	}
+	return a.jobs
 }
 
 // location parses user input into a Location.

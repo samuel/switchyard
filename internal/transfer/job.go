@@ -22,7 +22,15 @@ var (
 	errJobCanceled  = errors.New("job canceled")
 	errPaused       = errors.New("paused")
 	errTaskCanceled = errors.New("task canceled")
+	errInterrupted  = errors.New("job interrupted")
 )
+
+// maxPlan bounds JobState.Plan.
+const maxPlan = 10000
+
+// interruptGrace is how long an interrupted job's running operations get to stop on
+// their own, committing partial files, before their context is canceled.
+const interruptGrace = 2 * time.Second
 
 type op int
 
@@ -88,6 +96,16 @@ type task struct {
 	allowNotEmpty bool
 	counts        bool // counts as a file in Progress
 	size          int64
+	// sync replaces an existing destination file; with checkHash, only when its
+	// checksum differs.
+	sync      bool
+	checkHash bool
+	// keepSite and keepPath name a mirror deletion's source counterpart: the deletion
+	// is skipped if it exists by the time the task runs.
+	keepSite string
+	keepPath string
+	planOp   string      // the PlanEntry op for a dry run; "" to leave the task out
+	replay   *TaskRecord // the record of an earlier run that started this task
 
 	// guarded by Runner.mu
 	state    taskState
@@ -163,13 +181,23 @@ type job struct {
 	reserved  map[string]bool            // destination paths claimed by rename
 	partials  map[partialRef]bool
 	orphans   []partialRef // partials of canceled tasks, removed however the job ends
-	created   time.Time
-	startedAt time.Time
-	finished  time.Time
-	lastTick  time.Time
-	lastBytes int64
-	rate      float64
-	space     *sync.Cond // the planner waits here while too many tasks are pending
+	// records are task records from earlier runs, read-only once the job starts.
+	records     map[TaskKey]TaskRecord
+	interrupted bool        // stopped to resume later; canceled is set too
+	stopping    atomic.Bool // interrupted: streams stop at their next write
+	suspend     State       // StateInterrupted or StateNeedsInput, once interrupted
+	input       string
+	secretKeys  []string // secret option keys the spec had when stored
+	dryPlan     []PlanEntry
+	planTotal   int
+	writes      sync.WaitGroup // task record writes in flight
+	created     time.Time
+	startedAt   time.Time
+	finished    time.Time
+	lastTick    time.Time
+	lastBytes   int64
+	rate        float64
+	space       *sync.Cond // the planner waits here while too many tasks are pending
 }
 
 func newJob(r *Runner, id JobID, seq uint64, spec Spec) *job {
@@ -227,6 +255,12 @@ func (j *job) addLocked(t *task) {
 	n := t.node
 	if n != nil {
 		n.open++
+	}
+	if j.dryRun() && t.planOp != "" {
+		j.planTotal++
+		if len(j.dryPlan) < maxPlan {
+			j.dryPlan = append(j.dryPlan, PlanEntry{Op: t.planOp, Path: t.path(), Size: t.size})
+		}
 	}
 	switch {
 	case j.canceled:
@@ -452,19 +486,38 @@ func (j *job) resumeLocked() {
 	j.updateStateLocked()
 }
 
+// interruptLocked stops the job so it can resume later: running tasks stop, partial
+// files stay, and the job ends in state (StateInterrupted or StateNeedsInput).
+func (j *job) interruptLocked(state State, input string) {
+	if j.canceled || j.final {
+		return
+	}
+	j.interrupted, j.suspend, j.input = true, state, input
+	j.stopping.Store(true)
+	j.cancelLocked(errInterrupted)
+}
+
 func (j *job) cancelLocked(cause error) {
 	if j.canceled || j.final {
 		return
 	}
 	j.canceled = true
-	j.cancel(cause)
+	if j.interrupted {
+		time.AfterFunc(interruptGrace, func() { j.cancel(cause) })
+	} else {
+		j.cancel(cause)
+	}
 	for t := range j.live {
 		if t.state != taskRunning {
 			j.dropLocked(t)
 		}
 	}
 	j.space.Broadcast()
-	j.log.Info("job canceled")
+	if j.interrupted {
+		j.log.Info("job interrupted", "state", j.suspend)
+	} else {
+		j.log.Info("job canceled")
+	}
 	j.updateStateLocked()
 	j.maybeFinishLocked()
 }
@@ -537,8 +590,10 @@ func (j *job) maybeFinishLocked() {
 	}
 	j.final = true // no new work; the state is set once partials are cleaned up
 	partials := slices.Clone(j.orphans)
-	if j.canceled || j.progress.Failed > 0 {
-		// Jobs are not persisted, so nothing could resume from a partial.
+	// Partials stay for a resume: when the job is interrupted, or failed with a store to
+	// resume from.
+	failed := j.progress.Failed > 0 && !j.canceled
+	if j.canceled && !j.interrupted || failed && j.r.opts.Store == nil {
 		for p := range j.partials {
 			partials = append(partials, p)
 		}
@@ -557,9 +612,11 @@ func (j *job) finalize(partials []partialRef) {
 			j.r.mu.Unlock()
 		}
 	}
+	j.writes.Wait()
 	j.r.mu.Lock()
-	defer j.r.mu.Unlock()
 	switch {
+	case j.interrupted:
+		j.state = j.suspend
 	case j.canceled:
 		j.state = StateCanceled
 	case j.progress.Failed > 0 || j.jobErr != "":
@@ -567,11 +624,66 @@ func (j *job) finalize(partials []partialRef) {
 	default:
 		j.state = StateCompleted
 	}
-	j.finished = time.Now()
+	if j.state.Done() {
+		j.finished = time.Now()
+	}
 	j.progress.Planning = false
 	j.log.Info("job finished", "state", j.state, "files", j.progress.Files, "failed", j.progress.Failed)
+	rec := j.recordOfLocked()
+	st := j.r.opts.Store
+	if st != nil {
+		// Saved before anyone hears the job finished.
+		if err := st.SaveJob(rec); err != nil {
+			j.log.Warn("saving job", "err", err)
+		}
+	}
 	j.emitLocked()
+	j.r.mu.Unlock()
 	j.cancel(context.Canceled)
+	if st != nil {
+		if rec.State == StateCompleted || rec.State == StateCanceled {
+			if err := st.DeleteTasks(j.id); err != nil {
+				j.log.Warn("deleting task records", "err", err)
+			}
+		}
+	}
+}
+
+// recordOfLocked builds the job's store record.
+func (j *job) recordOfLocked() JobRecord {
+	spec, keys := sanitize(j.spec)
+	if len(keys) == 0 {
+		keys = j.secretKeys
+	}
+	st := j.snapshotLocked()
+	st.Progress.Current = nil
+	return JobRecord{
+		ID: j.id, Seq: j.seq, Spec: spec, SecretKeys: keys, State: st.State, Priority: j.priority,
+		Answers: cleanAnswers(j.answers), Progress: st.Progress, Errors: st.Errors, ErrorCount: st.ErrorCount,
+		Err: st.Err, Input: st.Input, Created: j.created, Started: j.startedAt, Finished: j.finished,
+	}
+}
+
+// dryRun reports whether the job only plans.
+func (j *job) dryRun() bool {
+	return j.spec.Sync != nil && j.spec.Sync.DryRun
+}
+
+// taskKey returns t's key in the store.
+func taskKey(t *task) TaskKey {
+	return TaskKey{Op: t.op.String(), SrcSite: t.srcSite, SrcPath: t.srcPath, DstPath: t.dstPath}
+}
+
+// saveTask writes a task record, if the job has a store. It must not be called with
+// Runner.mu held.
+func (j *job) saveTask(rec TaskRecord) {
+	st := j.r.opts.Store
+	if st == nil {
+		return
+	}
+	if err := st.SaveTask(j.id, rec); err != nil {
+		j.log.Warn("saving task record", "path", rec.Key.DstPath, "err", err)
+	}
 }
 
 func (j *job) removePartial(ctx context.Context, p partialRef) error {
@@ -617,6 +729,10 @@ func (j *job) snapshotLocked() JobState {
 		Errors:     slices.Clone(j.errors),
 		ErrorCount: j.errCount,
 		Err:        j.jobErr,
+		Input:      j.input,
+		Resumable:  j.final && j.r.opts.Store != nil && resumable(j.state),
+		Plan:       slices.Clone(j.dryPlan),
+		PlanTotal:  j.planTotal,
 		Created:    j.created,
 		Started:    j.startedAt,
 		Finished:   j.finished,

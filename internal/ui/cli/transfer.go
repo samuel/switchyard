@@ -264,7 +264,7 @@ func (a *app) trashFallback(changed bool, flag, configured string) (transfer.Tra
 }
 
 // submitAndWait runs a job to completion, showing progress on a terminal. An interrupt
-// cancels the job.
+// stops the job so that queue resume can finish it.
 func (a *app) submitAndWait(ctx context.Context, spec transfer.Spec) error {
 	e, err := a.engine()
 	if err != nil {
@@ -283,8 +283,8 @@ func (a *app) submitAndWait(ctx context.Context, spec transfer.Spec) error {
 
 func (a *app) wait(ctx context.Context, e *engine.Engine, id transfer.JobID) (transfer.JobState, error) {
 	stop := context.AfterFunc(ctx, func() {
-		if err := e.Control(context.Background(), id, transfer.JobOp{Kind: transfer.OpCancel}); err != nil && !errors.Is(err, vfs.ErrInvalid) {
-			fmt.Fprintf(a.stderr, "%s: cancel: %v\n", a.name, err)
+		if err := e.Control(context.Background(), id, transfer.JobOp{Kind: transfer.OpInterrupt}); err != nil && !errors.Is(err, vfs.ErrInvalid) {
+			fmt.Fprintf(a.stderr, "%s: interrupt: %v\n", a.name, err)
 		}
 	})
 	defer stop()
@@ -322,16 +322,18 @@ func progressLine(st transfer.JobState) string {
 
 // jobJSON is the JSON form of a finished job.
 type jobJSON struct {
-	ID       string          `json:"id"`
-	Kind     string          `json:"kind"`
-	State    string          `json:"state"`
-	Error    string          `json:"error,omitempty"`
-	Files    int64           `json:"files"`
-	Bytes    int64           `json:"bytes"`
-	Skipped  int64           `json:"skipped"`
-	Failed   int64           `json:"failed"`
-	Errors   []taskErrorJSON `json:"errors"`
-	Duration float64         `json:"duration_seconds"`
+	ID        string          `json:"id"`
+	Kind      string          `json:"kind"`
+	State     string          `json:"state"`
+	Resumable bool            `json:"resumable,omitempty"`
+	Input     string          `json:"input,omitempty"`
+	Error     string          `json:"error,omitempty"`
+	Files     int64           `json:"files"`
+	Bytes     int64           `json:"bytes"`
+	Skipped   int64           `json:"skipped"`
+	Failed    int64           `json:"failed"`
+	Errors    []taskErrorJSON `json:"errors"`
+	Duration  float64         `json:"duration_seconds"`
 }
 
 type taskErrorJSON struct {
@@ -344,6 +346,7 @@ type taskErrorJSON struct {
 func toJobJSON(st transfer.JobState) jobJSON {
 	j := jobJSON{
 		ID: string(st.ID), Kind: st.Spec.Kind.String(), State: st.State.String(), Error: st.Err,
+		Resumable: st.Resumable, Input: st.Input,
 		Files: st.Progress.Files - st.Progress.Skipped, Bytes: st.Progress.Bytes, Skipped: st.Progress.Skipped,
 		Failed: st.Progress.Failed, Errors: []taskErrorJSON{},
 	}
@@ -401,11 +404,20 @@ func (a *app) result(st transfer.JobState) error {
 		return nil
 	case transfer.StateCanceled:
 		return errors.New("canceled")
+	case transfer.StateInterrupted:
+		return fmt.Errorf("interrupted; finish it with '%s queue resume %s'", a.name, st.ID)
+	}
+	if st.State == transfer.StateNeedsInput && st.Resumable {
+		return fmt.Errorf("job %s needs input: %s\nResume it with '%s --interactive queue resume %s', or answer with flags such as --on-conflict",
+			st.ID, display(st.Input), a.name, st.ID)
 	}
 	if st.Err != "" {
 		return errors.New(display(st.Err))
 	}
 	failed := st.Progress.Failed
+	if st.Resumable && !a.opts.json {
+		fmt.Fprintf(a.stderr, "%s: retry the failed items with '%s queue resume %s'\n", a.name, a.name, st.ID)
+	}
 	ok := st.Progress.Files - st.Progress.Skipped
 	msg := fmt.Errorf("%d %s failed", failed, plural(failed, "item", "items"))
 	if ok > 0 {
@@ -418,6 +430,7 @@ func (a *app) summary(st transfer.JobState) {
 	p := st.Progress
 	verb := map[transfer.JobKind]string{
 		transfer.KindCopy: "Copied", transfer.KindMove: "Moved", transfer.KindDelete: "Deleted", transfer.KindDownload: "Downloaded",
+		transfer.KindSync: "Synced",
 	}[st.Spec.Kind]
 	if st.Spec.Kind == transfer.KindDelete && st.Spec.DeleteMode == transfer.DeleteTrash {
 		verb = "Trashed"

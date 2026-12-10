@@ -178,7 +178,7 @@ func Wait(ctx context.Context, api API, id JobID, onState func(JobState)) (JobSt
 		if onState != nil {
 			onState(*ev.Job)
 		}
-		if ev.Job.State.Done() {
+		if ev.Job.State.Done() || ev.Job.Resumable {
 			return *ev.Job, nil
 		}
 	}

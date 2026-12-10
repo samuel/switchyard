@@ -36,7 +36,18 @@ func (j *job) download(ctx context.Context, dst vfs.FS, t *task) error {
 
 	final := t.dstPath
 	res := resolution{action: actWrite, path: final}
-	if de, err := dst.Stat(ctx, final); err == nil {
+	renamer, canRename := dst.(vfs.Renamer)
+	if rp, ok := replayed(t); ok {
+		res = rp
+		_, ferr := dst.Stat(ctx, rp.path)
+		_, perr := dst.Stat(ctx, rp.path+j.r.opts.PartialSuffix)
+		if ferr == nil && canRename && errors.Is(perr, vfs.ErrNotExist) {
+			return nil // the earlier run renamed the finished file into place
+		}
+		if ferr == nil {
+			res.action = actOverwrite
+		}
+	} else if de, err := dst.Stat(ctx, final); err == nil {
 		c := &taskConns{dst: dst}
 		if res, err = j.resolveDownloadConflict(ctx, c, t, de); err != nil {
 			return err
@@ -50,7 +61,6 @@ func (j *job) download(ctx context.Context, dst vfs.FS, t *task) error {
 	final = res.path
 
 	target := final
-	renamer, canRename := dst.(vfs.Renamer)
 	var offset int64
 	if canRename {
 		target = final + j.r.opts.PartialSuffix
@@ -58,6 +68,13 @@ func (j *job) download(ctx context.Context, dst vfs.FS, t *task) error {
 			offset = pe.Size
 		}
 		j.trackPartial(t, target, true)
+	}
+	partial := ""
+	if canRename {
+		partial = target
+	}
+	if err := j.recordStart(t, res, partial); err != nil {
+		return err
 	}
 
 	resp, err := j.fetch(ctx, &src, offset)

@@ -95,6 +95,9 @@ func (h *harness) env(stdin string, tty bool) *env {
 		configDir: func() (string, error) {
 			return filepath.Join(h.dir, "config"), nil
 		},
+		stateDir: func() (string, error) {
+			return filepath.Join(h.dir, "state"), nil
+		},
 		secrets: h.secrets,
 		registry: func() *registry.Registry {
 			r := registry.New()

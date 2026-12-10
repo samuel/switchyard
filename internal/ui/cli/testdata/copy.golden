@@ -16,6 +16,7 @@ $ yard cp -r src dst
 ! yard: copy $DIR/work/dst/src/a.txt: file already exists
 ! yard: copy $DIR/work/dst/src/sub/b.txt: file already exists
 ! yard: use --on-conflict to overwrite, skip, or rename existing files
+! yard: retry the failed items with 'yard queue resume 3'
 ! yard: 2 items failed
 [exit 1]
 
@@ -41,7 +42,7 @@ $ yard cp one.txt nodir/
 
 $ yard --json cp -r src m:/
 {
-  "id": "1",
+  "id": "7",
   "kind": "copy",
   "state": "completed",
   "files": 2,

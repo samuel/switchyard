@@ -240,8 +240,20 @@ func wantTree(t *testing.T, fsys vfs.FS, root string, want ...string) {
 		got = []string{}
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("tree %s:\n got %q\nwant %q", root, got, want)
+		t.Errorf("tree %s:\n got %q\nwant %q", root, short(got), short(want))
 	}
+}
+
+// short abbreviates long entries for messages.
+func short(list []string) []string {
+	out := make([]string, len(list))
+	for i, s := range list {
+		if len(s) > 60 {
+			s = fmt.Sprintf("%s... (%d bytes)", s[:40], len(s))
+		}
+		out[i] = s
+	}
+	return out
 }
 
 func wantState(t *testing.T, st JobState, want State) {

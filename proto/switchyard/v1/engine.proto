@@ -235,4 +235,26 @@ message Event {
   // The first event of every subscription (feature "subscribe-ready"): from here on, the
   // subscriber gets every matching event and answers matching prompts.
   bool ready = 5;
+  // With dir_changed, how the cached listing changed (feature "list-cache"). Without it,
+  // the subscriber lists the directory again.
+  DirDelta dir_delta = 6;
+}
+
+// DirDelta turns version from of a cached listing into version to.
+message DirDelta {
+  uint64 from = 1;
+  uint64 to = 2;
+  repeated Entry upserts = 3;
+  repeated string removes = 4;
+  google.protobuf.Timestamp fetched = 5;
+}
+
+// ListTrigger says why a frontend lists a directory.
+enum ListTrigger {
+  LIST_TRIGGER_UNSPECIFIED = 0;
+  LIST_TRIGGER_OPEN = 1;
+  LIST_TRIGGER_FOCUS = 2;
+  LIST_TRIGGER_EXPLICIT = 3;
+  LIST_TRIGGER_EVENT = 4;
+  LIST_TRIGGER_AWAIT = 5;
 }

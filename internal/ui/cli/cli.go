@@ -372,9 +372,26 @@ func (a *app) engine(ctx context.Context) (engine.API, error) {
 		Resolve:      newConfigResolver(path, cfg).resolve,
 		ConnsPerSite: cfg.Transfer.PerSiteConcurrency,
 		Transfer:     topts,
+		Cache:        cacheOptions(cfg),
 	})
 	a.eng = a.local
 	return a.eng, nil
+}
+
+// cacheOptions is the listing cache's configuration; a poll interval of 0 turns polling
+// off.
+func cacheOptions(cfg *config.Config) engine.CacheOptions {
+	off := func(d config.Duration) time.Duration {
+		if d == 0 {
+			return -1
+		}
+		return time.Duration(d)
+	}
+	return engine.CacheOptions{
+		MaxEntries:             cfg.Cache.MaxEntries,
+		PollInterval:           off(cfg.Cache.PollInterval),
+		PollIntervalAggressive: max(time.Duration(cfg.Cache.PollIntervalAggressive), 0),
+	}
 }
 
 func (a *app) close() {

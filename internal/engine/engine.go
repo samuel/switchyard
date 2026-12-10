@@ -48,6 +48,10 @@ type API interface {
 	Job(ctx context.Context, id JobID) (JobState, error)
 	// Control pauses, resumes, cancels, or reprioritizes a job or task.
 	Control(ctx context.Context, id JobID, op JobOp) error
+	// List lists a directory for browsing, answering from the listing cache when the
+	// backend's policy and trigger allow. Transfers and other correctness paths list
+	// through FS instead.
+	List(ctx context.Context, loc vfs.Location, opts ListOptions) (Listing, error)
 	// Subscribe streams events until ctx ends; the last value carries the reason.
 	Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Event, error]
 	// AnswerPrompt answers a prompt event.
@@ -80,6 +84,8 @@ type Options struct {
 	ConnsPerSite int
 	// Transfer configures the transfer runner; its Conns is set by the engine.
 	Transfer transfer.Options
+	// Cache bounds and tunes the listing cache.
+	Cache CacheOptions
 }
 
 // Engine is the in-process API implementation.
@@ -87,6 +93,7 @@ type Engine struct {
 	pool    *pool
 	runner  *transfer.Runner
 	watches *watches
+	cache   *listCache
 }
 
 var _ API = (*Engine)(nil)
@@ -104,14 +111,17 @@ func New(opts Options) *Engine {
 	opts.Transfer.Conns = e.pool
 	e.runner = transfer.New(opts.Transfer)
 	e.pool.prompter = e.runner.Prompter("")
-	e.pool.notify = e.runner.NotifyDir
-	e.watches = newWatches(e.pool, e.runner.NotifyDir, opts.Transfer.Logger)
+	e.cache = newListCache(e.pool, e.runner.NotifyDirDelta, opts.Transfer.Logger, opts.Cache)
+	e.pool.notify = e.cache.changed
+	e.pool.lost = e.cache.dropSite
+	e.watches = newWatches(e.pool, e.cache.changed, opts.Transfer.Logger)
 	return e
 }
 
 // Close stops every job and closes every connection.
 func (e *Engine) Close() error {
 	e.watches.close()
+	e.cache.close()
 	rerr := e.runner.Close()
 	perr := e.pool.close()
 	if rerr != nil {
@@ -157,12 +167,19 @@ func (e *Engine) Control(_ context.Context, id JobID, op JobOp) error {
 	return e.runner.Control(id, op)
 }
 
+// List implements API.
+func (e *Engine) List(ctx context.Context, loc vfs.Location, opts ListOptions) (Listing, error) {
+	return e.cache.list(ctx, loc, opts)
+}
+
 // Subscribe implements API. Subscribing to directories watches them for outside changes
-// where the backend can.
+// where the backend can, and keeps their cached listings current.
 func (e *Engine) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Event, error] {
 	return func(yield func(Event, error) bool) {
 		release := e.watches.add(filter.Dirs)
 		defer release()
+		unsubscribe := e.cache.subscribe(filter.Dirs)
+		defer unsubscribe()
 		for ev, err := range e.runner.Subscribe(ctx, filter) {
 			if !yield(ev, err) {
 				return
@@ -171,9 +188,10 @@ func (e *Engine) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Ev
 	}
 }
 
-// NotifyDir tells subscribers that a directory's listing changed.
+// NotifyDir records that a directory's listing changed outside the engine's own
+// operations, such as through an action.
 func (e *Engine) NotifyDir(dir vfs.Location) {
-	e.runner.NotifyDir(dir)
+	e.cache.changed(dir)
 }
 
 // Runner returns the engine's transfer runner.

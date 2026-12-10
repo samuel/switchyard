@@ -82,6 +82,31 @@ func (e engineService) Subscribe(req *pb.SubscribeRequest, stream pb.EngineServi
 	return nil
 }
 
+func (e engineService) ListDir(req *pb.ListDirRequest, stream pb.EngineService_ListDirServer) error {
+	ctx := stream.Context()
+	trigger := engine.ListTrigger(max(int(req.GetTrigger())-1, 0))
+	l, err := e.s.engine.List(ctx, pb.GoLocation(req.GetDir()), engine.ListOptions{Trigger: trigger, Since: req.GetSince()})
+	if err != nil {
+		return pb.ToStatus(err)
+	}
+	resp := &pb.ListDirResponse{
+		Version: l.Version, Fetched: pb.Time(l.Fetched), Cached: l.Cached, Revalidating: l.Revalidating, Unchanged: l.Unchanged,
+	}
+	for _, ent := range l.Entries {
+		resp.Entries = append(resp.Entries, pb.FromEntry(ent))
+		if len(resp.Entries) == listBatch {
+			if err := stream.Send(resp); err != nil {
+				return err
+			}
+			resp = &pb.ListDirResponse{}
+		}
+	}
+	if len(resp.Entries) > 0 || len(l.Entries) == 0 {
+		return stream.Send(resp)
+	}
+	return nil
+}
+
 func (e engineService) AnswerPrompt(ctx context.Context, req *pb.AnswerPromptRequest) (*pb.AnswerPromptResponse, error) {
 	if err := e.s.engine.AnswerPrompt(ctx, engine.PromptID(req.GetId()), conv.GoAnswer(req.GetAnswer())); err != nil {
 		return nil, pb.ToStatus(err)

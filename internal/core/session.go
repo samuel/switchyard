@@ -315,7 +315,7 @@ func (s *Session) relay(ev engine.Event) {
 	case ev.PromptClosed != "":
 		s.emit(Event{Kind: EventPromptClosed, PromptID: ev.PromptClosed})
 	case ev.DirChanged != nil:
-		s.dirChanged(*ev.DirChanged)
+		s.dirChanged(*ev.DirChanged, ev.DirDelta)
 	}
 }
 
@@ -342,8 +342,32 @@ func (s *Session) jobStopped(st engine.JobState) {
 	s.refreshShowing(dirs...)
 }
 
-// dirChanged reloads the panels showing dir.
-func (s *Session) dirChanged(dir vfs.Location) { s.refreshShowing(dir) }
+// dirChanged updates the panels showing dir: with d, from the delta when it applies to
+// the version on display, else by listing again.
+func (s *Session) dirChanged(dir vfs.Location, d *engine.DirDelta) {
+	if d == nil {
+		s.refreshShowing(dir)
+		return
+	}
+	s.mu.Lock()
+	var updated, stale []int
+	for _, p := range s.panels {
+		switch {
+		case p.loc != dir:
+		case p.applyDelta(d):
+			updated = append(updated, p.id)
+		case p.version != 0 && d.To <= p.version:
+			// The panel already shows this version or a newer one.
+		default:
+			stale = append(stale, p.id)
+		}
+	}
+	s.mu.Unlock()
+	for _, id := range updated {
+		s.emit(Event{Kind: EventPanel, Panel: id})
+	}
+	s.reloadPanels(stale)
+}
 
 // refreshShowing reloads the panels showing any of dirs.
 func (s *Session) refreshShowing(dirs ...vfs.Location) {
@@ -355,9 +379,14 @@ func (s *Session) refreshShowing(dirs ...vfs.Location) {
 		}
 	}
 	s.mu.Unlock()
+	s.reloadPanels(ids)
+}
+
+// reloadPanels lists the panels' directories again after a change, through the cache.
+func (s *Session) reloadPanels(ids []int) {
 	for _, id := range ids {
 		s.wg.Go(func() {
-			if err := s.Refresh(s.ctx, id); err != nil && s.ctx.Err() == nil {
+			if err := s.reload(s.ctx, id, engine.ListEvent, false); err != nil && s.ctx.Err() == nil {
 				s.log.Debug("refreshing a changed directory", "panel", id, "err", err)
 			}
 		})

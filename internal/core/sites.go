@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"samuelks.com/switchyard/internal/engine"
 	"samuelks.com/switchyard/internal/vfs"
 )
 
@@ -28,6 +29,6 @@ func (s *Session) TestSite(ctx context.Context, name string) (int, error) {
 	if site.Path != "" {
 		base = vfs.Clean(site.Path)
 	}
-	entries, err := s.list(ctx, vfs.Location{Site: name, Path: base})
-	return len(entries), err
+	l, err := s.eng.List(ctx, vfs.Location{Site: name, Path: base}, engine.ListOptions{Trigger: engine.ListExplicit})
+	return len(l.Entries), err
 }

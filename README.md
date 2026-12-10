@@ -114,6 +114,7 @@ Esc then a digit (Esc 5 for F5) or the Alt letter works instead:
 | F10 | Alt-Q | Quit |
 | Insert, Space | | Select; `+` / `-` by pattern, `*` inverts |
 | Tab | | Switch panels |
+| Ctrl-R | | Refresh the panel |
 | Ctrl-L | Alt-L | Go to a location |
 | Ctrl-\\ | Alt-B | Bookmarks and recent locations |
 | Alt-J | | Transfer queue: pause, resume, cancel, details |
@@ -123,8 +124,25 @@ Esc then a digit (Esc 5 for F5) or the Alt letter works instead:
 | Ctrl-O | | A shell in the panel's local directory |
 
 The mouse selects (click), opens (double click), scrolls, and presses the bar's F-keys.
-Each panel's bottom line shows the selection and the free space where the backend
-reports it.
+Each panel's bottom line shows the selection, the free space where the backend reports
+it, and the listing's age once it is over a minute old.
+
+Remote listings are cached (in the daemon when one runs, so every client shares them).
+Entering a directory listed before shows the cached listing at once, with `…` after the
+location while it is checked; changes then appear in place. Local directories and
+backends that report changes are never served stale. Checking happens:
+
+| When | SFTP | Aggressive backends |
+|---|---|---|
+| Every `poll_interval`, for directories on display | 30s | only with `poll_interval_aggressive` |
+| On entering a directory | always | if listed over a minute ago |
+| When the terminal or panel gains focus | if listed over 10s ago | if listed over a minute ago |
+| Ctrl-R (refresh) | lists again, waiting for the result | same |
+
+Changes made through Switchyard update the cache as they happen. A listing nobody shows
+is dropped after 5 minutes (30 for aggressive backends), and all of a site's listings
+when its connection is lost. Transfers, sync, and CLI commands always list the backend
+directly.
 
 `keymap.toml` next to `config.toml` changes bindings per context (`global`, `panel`,
 `viewer`, `dialog`, `queue`, `palette`). A key is a name such as `f5`, `shift+f8`,
@@ -240,6 +258,11 @@ concurrency = 4
 per_site_concurrency = 2
 preserve_mtime = true
 partial_suffix = ".switchyard-partial"
+
+[cache]                  # remote directory listings
+max_entries = 500000     # entries held across all listings
+poll_interval = "30s"    # check directories on display; "0s" turns polling off
+# poll_interval_aggressive = "5m"  # the same for backends with expensive listings
 
 [sites.docs]
 type = "file"

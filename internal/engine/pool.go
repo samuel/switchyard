@@ -19,6 +19,7 @@ type pool struct {
 	prompter registry.Prompter
 	perSite  int
 	notify   func(vfs.Location) // directory changes made through pooled instances
+	lost     func(site string)  // a pooled instance's operation failed with ErrConnection
 
 	mu     sync.Mutex
 	sites  map[string]*sitePool
@@ -94,7 +95,7 @@ func (p *pool) Acquire(ctx context.Context, site string) (vfs.FS, func(), error)
 					sp.limit = min(sp.limit, m)
 				}
 			}
-			fsys = &notifyFS{FS: fsys, site: site, notify: p.notify}
+			fsys = &notifyFS{FS: fsys, site: site, notify: p.notify, lost: p.lost}
 			c := &conn{fs: fsys, users: 1}
 			sp.conns = append(sp.conns, c)
 			return fsys, p.releaser(c), nil

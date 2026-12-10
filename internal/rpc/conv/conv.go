@@ -223,6 +223,33 @@ func FromEvent(ev transfer.Event) *pb.Event {
 	}
 	if ev.DirChanged != nil {
 		out.DirChanged = pb.FromLocation(*ev.DirChanged)
+		out.DirDelta = fromDelta(ev.DirDelta)
+	}
+	return out
+}
+
+// maxDeltaChanges caps a delta sent in one event; a larger one goes without it and the
+// subscriber lists the directory again, in a stream that can be any size.
+const maxDeltaChanges = 2000
+
+func fromDelta(d *transfer.DirDelta) *pb.DirDelta {
+	if d == nil || len(d.Upserts)+len(d.Removes) > maxDeltaChanges {
+		return nil
+	}
+	out := &pb.DirDelta{From: d.From, To: d.To, Removes: d.Removes, Fetched: pb.Time(d.Fetched)}
+	for _, e := range d.Upserts {
+		out.Upserts = append(out.Upserts, pb.FromEntry(e))
+	}
+	return out
+}
+
+func goDelta(d *pb.DirDelta) *transfer.DirDelta {
+	if d == nil {
+		return nil
+	}
+	out := &transfer.DirDelta{From: d.GetFrom(), To: d.GetTo(), Removes: d.GetRemoves(), Fetched: pb.GoTime(d.GetFetched())}
+	for _, e := range d.GetUpserts() {
+		out.Upserts = append(out.Upserts, pb.GoEntry(e))
 	}
 	return out
 }
@@ -244,6 +271,7 @@ func GoEvent(ev *pb.Event) transfer.Event {
 	if ev.DirChanged != nil {
 		l := pb.GoLocation(ev.DirChanged)
 		out.DirChanged = &l
+		out.DirDelta = goDelta(ev.GetDirDelta())
 	}
 	return out
 }

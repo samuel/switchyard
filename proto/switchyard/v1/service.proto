@@ -79,6 +79,10 @@ service EngineService {
   // Subscribe streams events until the client cancels.
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse);
   rpc AnswerPrompt(AnswerPromptRequest) returns (AnswerPromptResponse);
+  // ListDir lists a directory for browsing through the listing cache (feature
+  // "list-cache"). The first message carries the listing's metadata; entries may span
+  // several messages.
+  rpc ListDir(ListDirRequest) returns (stream ListDirResponse);
 }
 
 message SubmitRequest {
@@ -124,6 +128,22 @@ message AnswerPromptRequest {
 }
 
 message AnswerPromptResponse {}
+
+message ListDirRequest {
+  Location dir = 1;
+  ListTrigger trigger = 2;
+  // A version the client has: an answer at it leaves the entries out.
+  uint64 since = 3;
+}
+
+message ListDirResponse {
+  repeated Entry entries = 1;
+  uint64 version = 2;
+  google.protobuf.Timestamp fetched = 3;
+  bool cached = 4;
+  bool revalidating = 5;
+  bool unchanged = 6;
+}
 
 // FileSystemService runs vfs operations on the daemon's pooled connection to a site.
 service FileSystemService {

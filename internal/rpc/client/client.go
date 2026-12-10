@@ -10,6 +10,7 @@ import (
 	"iter"
 	"net"
 	"slices"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -156,6 +157,61 @@ func (c *Client) Subscribe(ctx context.Context, filter engine.EventFilter) iter.
 		}
 		yield(engine.Event{}, err)
 	}
+}
+
+// List implements engine.API. A daemon without the listing cache gets a plain listing.
+func (c *Client) List(ctx context.Context, loc vfs.Location, opts engine.ListOptions) (engine.Listing, error) {
+	if !c.HasFeature(pb.FeatureListCache) {
+		return c.listDirect(ctx, loc)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stream, err := c.engine.ListDir(ctx, &pb.ListDirRequest{
+		Dir: pb.FromLocation(loc), Trigger: pb.ListTrigger(opts.Trigger + 1), Since: opts.Since,
+	})
+	if err != nil {
+		return engine.Listing{}, pb.FromStatus(err)
+	}
+	var l engine.Listing
+	for first := true; ; first = false {
+		resp, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return l, nil
+		}
+		if err != nil {
+			return engine.Listing{}, pb.FromStatus(err)
+		}
+		if first {
+			l.Version, l.Fetched, l.Cached = resp.GetVersion(), pb.GoTime(resp.GetFetched()), resp.GetCached()
+			l.Revalidating, l.Unchanged = resp.GetRevalidating(), resp.GetUnchanged()
+		}
+		for _, e := range resp.GetEntries() {
+			l.Entries = append(l.Entries, pb.GoEntry(e))
+		}
+	}
+}
+
+// listDirect lists loc through the daemon's backend, without a cache.
+func (c *Client) listDirect(ctx context.Context, loc vfs.Location) (engine.Listing, error) {
+	fsys, err := c.FS(ctx, loc.Site)
+	if err != nil {
+		return engine.Listing{}, err
+	}
+	e, err := vfs.StatFollow(ctx, fsys, loc.Path)
+	if err != nil {
+		return engine.Listing{}, err
+	}
+	if !e.IsDir() {
+		return engine.Listing{}, vfs.PathError("list", loc.Path, vfs.ErrNotDir)
+	}
+	l := engine.Listing{Fetched: time.Now()}
+	for e, err := range fsys.List(ctx, loc.Path) {
+		if err != nil {
+			return engine.Listing{}, err
+		}
+		l.Entries = append(l.Entries, e)
+	}
+	return l, nil
 }
 
 // AnswerPrompt implements engine.API.

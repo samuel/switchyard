@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"iter"
 	"time"
@@ -17,6 +18,7 @@ type notifyFS struct {
 	vfs.FS
 	site   string
 	notify func(vfs.Location)
+	lost   func(site string)
 }
 
 var (
@@ -45,12 +47,16 @@ func unwrap(fsys vfs.FS) vfs.FS {
 	return fsys
 }
 
-// changedIn reports the directories holding paths, if err is nil, and returns err.
+// changedIn reports the directories holding paths, if err is nil, and returns err. A
+// connection failure is reported too: the backend may reconnect to changed state.
 func (n *notifyFS) changedIn(err error, paths ...string) error {
 	if err == nil && n.notify != nil {
 		for _, p := range paths {
 			n.notify(vfs.Location{Site: n.site, Path: vfs.Dir(p)})
 		}
+	}
+	if errors.Is(err, vfs.ErrConnection) && n.lost != nil {
+		n.lost(n.site)
 	}
 	return err
 }

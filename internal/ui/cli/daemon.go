@@ -343,6 +343,7 @@ func (a *app) daemonRunCmd() *cobra.Command {
 					Resolve:      newConfigResolver(path, cfg).resolve,
 					ConnsPerSite: cfg.Transfer.PerSiteConcurrency,
 					Transfer:     topts,
+					Cache:        cacheOptions(cfg),
 				},
 				Version:       version(),
 				Logger:        slog.Default(),

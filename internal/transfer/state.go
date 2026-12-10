@@ -161,9 +161,21 @@ type Event struct {
 	Prompt       *PromptRequest // a question needs an answer
 	PromptClosed PromptID       // a prompt was answered or withdrawn
 	DirChanged   *vfs.Location  // a directory's listing changed
+	// DirDelta, with DirChanged, says how the engine's cached listing of the directory
+	// changed. Without it, a subscriber lists the directory again.
+	DirDelta *DirDelta
 	// Ready is the first event of every subscription: from here on, the subscriber gets
 	// every matching event and answers matching prompts.
 	Ready bool
+}
+
+// DirDelta turns version From of a cached listing into version To. A delta with no
+// changes (From == To) reports that a revalidation found the listing current.
+type DirDelta struct {
+	From, To uint64
+	Upserts  []vfs.Entry // entries added or changed
+	Removes  []string    // names removed
+	Fetched  time.Time   // when version To was listed
 }
 
 // EventFilter selects events for a subscriber.

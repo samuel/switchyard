@@ -12,6 +12,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
+	"samuelks.com/switchyard/internal/engine"
 	"samuelks.com/switchyard/internal/vfs"
 )
 
@@ -72,10 +73,13 @@ type PanelState struct {
 	Err error
 	// Usage is the volume's space, when the backend reports it.
 	Usage *vfs.Usage
-	// Listed is when Items was listed.
-	Listed     time.Time
-	CanBack    bool
-	CanForward bool
+	// Listed is when Items was listed; a cached listing can be older than this session.
+	Listed time.Time
+	// Revalidating means a cached listing is on display while the engine lists the
+	// directory again; Items update when it ends.
+	Revalidating bool
+	CanBack      bool
+	CanForward   bool
 }
 
 // Current returns the item at the cursor.
@@ -87,20 +91,22 @@ func (p PanelState) Current() (Item, bool) {
 }
 
 type panel struct {
-	id         int
-	loc        vfs.Location
-	entries    []vfs.Entry // the listing, unfiltered
-	items      []Item      // entries filtered and sorted, ".." first
-	cursor     int
-	selected   map[string]bool
-	sort       Sort
-	filter     string
-	showHidden bool
-	loading    int // listings under way
-	err        error
-	usage      *vfs.Usage
-	listed     time.Time
-	gen        uint64 // counts navigations; a listing commits only if none started since
+	id           int
+	loc          vfs.Location
+	entries      []vfs.Entry // the listing, unfiltered
+	items        []Item      // entries filtered and sorted, ".." first
+	cursor       int
+	selected     map[string]bool
+	sort         Sort
+	filter       string
+	showHidden   bool
+	loading      int // listings under way
+	err          error
+	usage        *vfs.Usage
+	listed       time.Time
+	version      uint64 // the engine's version of the listing; 0 when uncached
+	revalidating bool
+	gen          uint64 // counts navigations; a listing commits only if none started since
 	// seq counts listings started; shown is the seq of the listing on display, so an
 	// older listing finishing late never replaces a newer one.
 	seq, shown uint64
@@ -118,7 +124,7 @@ func (p *panel) snapshot() PanelState {
 	st := PanelState{
 		ID: p.id, Location: p.loc, Items: slices.Clone(p.items), Cursor: p.cursor, Sort: p.sort,
 		Filter: p.filter, ShowHidden: p.showHidden, Loading: p.loading > 0, Err: p.err,
-		Listed: p.listed, CanBack: p.histPos > 0, CanForward: p.histPos < len(p.history)-1,
+		Listed: p.listed, Revalidating: p.revalidating, CanBack: p.histPos > 0, CanForward: p.histPos < len(p.history)-1,
 	}
 	if p.usage != nil {
 		u := *p.usage
@@ -305,8 +311,9 @@ func (s *Session) navigate(ctx context.Context, id int, loc vfs.Location, keep s
 		gen, seq = p.gen, p.seq
 		p.loading++
 	})
-	entries, err := s.list(ctx, loc)
+	l, err := s.eng.List(ctx, loc, engine.ListOptions{Trigger: engine.ListOpen})
 	stale := false
+	var revalidate bool
 	s.update(id, func(p *panel) {
 		p.loading--
 		if p.gen != gen {
@@ -323,7 +330,8 @@ func (s *Session) navigate(ctx context.Context, id int, loc vfs.Location, keep s
 			p.items = nil // the cursor starts at the top unless keep names an item
 		}
 		if p.loc != loc || seq > p.shown {
-			p.entries, p.err, p.listed, p.shown = entries, nil, time.Now(), seq
+			p.show(l, seq)
+			revalidate = l.Revalidating
 		}
 		p.loc = loc
 		if record && (len(p.history) == 0 || p.history[p.histPos] != loc) {
@@ -345,32 +353,84 @@ func (s *Session) navigate(ctx context.Context, id int, loc vfs.Location, keep s
 	if err := s.marks.visit(loc); err != nil {
 		s.log.Debug("saving recent locations", "err", err)
 	}
+	if revalidate {
+		s.awaitRevalidation(id)
+	}
 	s.wg.Go(func() { s.fetchUsage(id, loc) })
 	return nil
 }
 
 const maxHistory = 100
 
-func (s *Session) list(ctx context.Context, loc vfs.Location) ([]vfs.Entry, error) {
-	fsys, err := s.eng.FS(ctx, loc.Site)
-	if err != nil {
-		return nil, err
+// show puts listing l, started as listing seq, on display.
+func (p *panel) show(l engine.Listing, seq uint64) {
+	p.entries, p.err, p.listed, p.shown = l.Entries, nil, l.Fetched, seq
+	p.version, p.revalidating = l.Version, l.Revalidating
+	if p.listed.IsZero() {
+		p.listed = time.Now()
 	}
-	e, err := vfs.StatFollow(ctx, fsys, loc.Path)
-	if err != nil {
-		return nil, err
+}
+
+// dropMissingSelection unselects names no longer listed.
+func (p *panel) dropMissingSelection() {
+	names := make(map[string]bool, len(p.entries))
+	for _, e := range p.entries {
+		names[e.Name] = true
 	}
-	if !e.IsDir() {
-		return nil, vfs.PathError("list", loc.Path, vfs.ErrNotDir)
-	}
-	var entries []vfs.Entry
-	for e, err := range fsys.List(ctx, loc.Path) {
-		if err != nil {
-			return nil, err
+	for n := range p.selected {
+		if !names[n] {
+			delete(p.selected, n)
 		}
-		entries = append(entries, e)
 	}
-	return entries, nil
+}
+
+// applyDelta brings the listing to d.To, reporting false when the panel's version
+// doesn't match d.From.
+func (p *panel) applyDelta(d *engine.DirDelta) bool {
+	if p.version == 0 || p.version != d.From {
+		return false
+	}
+	if len(d.Upserts) > 0 || len(d.Removes) > 0 {
+		at := make(map[string]int, len(p.entries))
+		for i, e := range p.entries {
+			at[e.Name] = i
+		}
+		entries := slices.Clone(p.entries)
+		removed := make(map[string]bool, len(d.Removes))
+		for _, n := range d.Removes {
+			removed[n] = true
+		}
+		for _, e := range d.Upserts {
+			if i, ok := at[e.Name]; ok {
+				entries[i] = e
+			} else {
+				entries = append(entries, e)
+			}
+		}
+		entries = slices.DeleteFunc(entries, func(e vfs.Entry) bool { return removed[e.Name] })
+		p.entries = entries
+		p.dropMissingSelection()
+		p.rebuild("")
+	}
+	p.version, p.listed, p.revalidating = d.To, d.Fetched, false
+	return true
+}
+
+// awaitRevalidation updates panel id when the engine's revalidation of its listing
+// ends. Subscribers usually hear first through a delta; this covers a delta too large
+// to send or one sent before the panel's watch was in place.
+func (s *Session) awaitRevalidation(id int) {
+	s.wg.Go(func() {
+		if err := s.reload(s.ctx, id, engine.ListAwait, true); err != nil && s.ctx.Err() == nil {
+			s.log.Debug("awaiting a revalidation", "panel", id, "err", err)
+		}
+	})
+}
+
+// Revalidate lists panel id's directory again if the engine's policy says it may be out
+// of date, as when the panel gains focus. The cached listing stays on display meanwhile.
+func (s *Session) Revalidate(ctx context.Context, id int) error {
+	return s.reload(ctx, id, engine.ListFocus, true)
 }
 
 func (s *Session) fetchUsage(id int, loc vfs.Location) {
@@ -398,36 +458,51 @@ func (s *Session) fetchUsage(id int, loc vfs.Location) {
 
 // Refresh lists panel id's directory again, keeping the cursor and selection.
 func (s *Session) Refresh(ctx context.Context, id int) error {
+	return s.reload(ctx, id, engine.ListExplicit, false)
+}
+
+// reload lists panel id's directory again for trigger, keeping the cursor and selection.
+// In the background, the panel doesn't show as loading and its usage isn't fetched.
+func (s *Session) reload(ctx context.Context, id int, trigger engine.ListTrigger, background bool) error {
 	var loc vfs.Location
-	var gen, seq uint64
+	var gen, seq, since uint64
 	s.update(id, func(p *panel) {
 		p.seq++
-		loc, gen, seq = p.loc, p.gen, p.seq
-		p.loading++
+		loc, gen, seq, since = p.loc, p.gen, p.seq, p.version
+		if !background {
+			p.loading++
+		}
 	})
-	entries, err := s.list(ctx, loc)
+	l, err := s.eng.List(ctx, loc, engine.ListOptions{Trigger: trigger, Since: since})
+	var revalidate bool
 	s.update(id, func(p *panel) {
-		p.loading--
-		if p.gen != gen || p.loc != loc || seq < p.shown {
+		if !background {
+			p.loading--
+		}
+		// A listing older than the one on display, by start or by version, is dropped.
+		if p.gen != gen || p.loc != loc || seq < p.shown || (l.Version != 0 && l.Version < p.version) {
 			return
 		}
 		if err != nil {
 			p.err = err
 			return
 		}
-		p.entries, p.err, p.listed, p.shown = entries, nil, time.Now(), seq
-		names := make(map[string]bool, len(entries))
-		for _, e := range entries {
-			names[e.Name] = true
-		}
-		for n := range p.selected {
-			if !names[n] {
-				delete(p.selected, n)
+		if l.Unchanged {
+			if p.version == l.Version {
+				p.err, p.listed, p.revalidating, p.shown = nil, l.Fetched, l.Revalidating, seq
+				revalidate = l.Revalidating
 			}
+			return
 		}
+		p.show(l, seq)
+		revalidate = l.Revalidating
+		p.dropMissingSelection()
 		p.rebuild("")
 	})
-	if err == nil {
+	if revalidate && trigger != engine.ListAwait {
+		s.awaitRevalidation(id)
+	}
+	if err == nil && !background {
 		s.wg.Go(func() { s.fetchUsage(id, loc) })
 	}
 	return err

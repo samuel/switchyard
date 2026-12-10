@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -67,10 +68,24 @@ func (w *world) registry() *registry.Registry {
 	reg.Register("mem", func(_ context.Context, cfg registry.SiteConfig, _ registry.Prompter) (vfs.FS, error) {
 		fsys := w.store(cfg.Host).NewFS()
 		fsys.SetFaults(mem.Faults{Latency: w.latency})
+		if cfg.Host == "cached" {
+			return cachedFS{fsys}, nil
+		}
 		return fsys, nil
 	})
 	return reg
 }
+
+// cachedFS is a mem backend whose listings the engine caches, as for SFTP.
+type cachedFS struct{ *mem.FS }
+
+func (c cachedFS) Info() vfs.Info {
+	info := c.FS.Info()
+	info.Caps.ListCache = vfs.ListCacheDefault
+	return info
+}
+
+func (c cachedFS) Supports(name string) bool { return name != "Watcher" }
 
 type running struct {
 	done chan error
@@ -429,5 +444,68 @@ func TestPromptRouting(t *testing.T) {
 	defer other.Close()
 	if st := waitJob(t, other, id); st.State != transfer.StateCompleted {
 		t.Fatalf("job %s: %v", st.State, st.Err)
+	}
+}
+
+// Clients list through the daemon's cache and hear of changes as deltas.
+func TestListCache(t *testing.T) {
+	w := newWorld(t)
+	r := w.start(Options{})
+	other := w.dial()
+	defer other.Close()
+	ctx := t.Context()
+	store := w.store("cached")
+	for i := range 600 { // more than one stream message
+		w, err := store.NewFS().Create(ctx, fmt.Sprintf("/f%03d", i), vfs.CreateOptions{})
+		if err == nil {
+			err = w.Close()
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := vfs.Location{Site: "mem://cached", Path: "/"}
+	l, err := r.c.List(ctx, dir, engine.ListOptions{Trigger: engine.ListOpen})
+	if err != nil || l.Cached || len(l.Entries) != 600 || l.Version == 0 {
+		t.Fatalf("first listing: %d entries, cached %v, version %d, %v", len(l.Entries), l.Cached, l.Version, err)
+	}
+
+	subCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	events := make(chan engine.Event, 10)
+	ready := make(chan struct{})
+	go func() {
+		for ev, err := range other.Subscribe(subCtx, engine.EventFilter{Dirs: []vfs.Location{dir}, NoJobs: true}) {
+			if err != nil {
+				return
+			}
+			if ev.Ready {
+				close(ready)
+			}
+			if ev.DirChanged != nil {
+				events <- ev
+			}
+		}
+	}()
+	<-ready
+	l2, err := other.List(ctx, dir, engine.ListOptions{Trigger: engine.ListEvent})
+	if err != nil || !l2.Cached || l2.Version != l.Version || len(l2.Entries) != 600 {
+		t.Fatalf("second client's listing: %d entries, cached %v, version %d, %v", len(l2.Entries), l2.Cached, l2.Version, err)
+	}
+	fsys, err := r.c.FS(ctx, dir.Site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fsys.Mkdir(ctx, "/new"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ev := <-events:
+		d := ev.DirDelta
+		if d == nil || d.From != l.Version || d.To != l.Version+1 || len(d.Upserts) != 1 || d.Upserts[0].Name != "new" {
+			t.Fatalf("delta = %+v", d)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no delta")
 	}
 }

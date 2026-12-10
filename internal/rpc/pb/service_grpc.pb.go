@@ -211,6 +211,7 @@ const (
 	EngineService_Control_FullMethodName      = "/switchyard.v1.EngineService/Control"
 	EngineService_Subscribe_FullMethodName    = "/switchyard.v1.EngineService/Subscribe"
 	EngineService_AnswerPrompt_FullMethodName = "/switchyard.v1.EngineService/AnswerPrompt"
+	EngineService_ListDir_FullMethodName      = "/switchyard.v1.EngineService/ListDir"
 )
 
 // EngineServiceClient is the client API for EngineService service.
@@ -226,6 +227,10 @@ type EngineServiceClient interface {
 	// Subscribe streams events until the client cancels.
 	Subscribe(ctx context.Context, in *SubscribeRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SubscribeResponse], error)
 	AnswerPrompt(ctx context.Context, in *AnswerPromptRequest, opts ...grpc.CallOption) (*AnswerPromptResponse, error)
+	// ListDir lists a directory for browsing through the listing cache (feature
+	// "list-cache"). The first message carries the listing's metadata; entries may span
+	// several messages.
+	ListDir(ctx context.Context, in *ListDirRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ListDirResponse], error)
 }
 
 type engineServiceClient struct {
@@ -305,6 +310,25 @@ func (c *engineServiceClient) AnswerPrompt(ctx context.Context, in *AnswerPrompt
 	return out, nil
 }
 
+func (c *engineServiceClient) ListDir(ctx context.Context, in *ListDirRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[ListDirResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &EngineService_ServiceDesc.Streams[1], EngineService_ListDir_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[ListDirRequest, ListDirResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type EngineService_ListDirClient = grpc.ServerStreamingClient[ListDirResponse]
+
 // EngineServiceServer is the server API for EngineService service.
 // All implementations must embed UnimplementedEngineServiceServer
 // for forward compatibility.
@@ -318,6 +342,10 @@ type EngineServiceServer interface {
 	// Subscribe streams events until the client cancels.
 	Subscribe(*SubscribeRequest, grpc.ServerStreamingServer[SubscribeResponse]) error
 	AnswerPrompt(context.Context, *AnswerPromptRequest) (*AnswerPromptResponse, error)
+	// ListDir lists a directory for browsing through the listing cache (feature
+	// "list-cache"). The first message carries the listing's metadata; entries may span
+	// several messages.
+	ListDir(*ListDirRequest, grpc.ServerStreamingServer[ListDirResponse]) error
 	mustEmbedUnimplementedEngineServiceServer()
 }
 
@@ -345,6 +373,9 @@ func (UnimplementedEngineServiceServer) Subscribe(*SubscribeRequest, grpc.Server
 }
 func (UnimplementedEngineServiceServer) AnswerPrompt(context.Context, *AnswerPromptRequest) (*AnswerPromptResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AnswerPrompt not implemented")
+}
+func (UnimplementedEngineServiceServer) ListDir(*ListDirRequest, grpc.ServerStreamingServer[ListDirResponse]) error {
+	return status.Error(codes.Unimplemented, "method ListDir not implemented")
 }
 func (UnimplementedEngineServiceServer) mustEmbedUnimplementedEngineServiceServer() {}
 func (UnimplementedEngineServiceServer) testEmbeddedByValue()                       {}
@@ -468,6 +499,17 @@ func _EngineService_AnswerPrompt_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_ListDir_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ListDirRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(EngineServiceServer).ListDir(m, &grpc.GenericServerStream[ListDirRequest, ListDirResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type EngineService_ListDirServer = grpc.ServerStreamingServer[ListDirResponse]
+
 // EngineService_ServiceDesc is the grpc.ServiceDesc for EngineService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -500,6 +542,11 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "Subscribe",
 			Handler:       _EngineService_Subscribe_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "ListDir",
+			Handler:       _EngineService_ListDir_Handler,
 			ServerStreams: true,
 		},
 	},

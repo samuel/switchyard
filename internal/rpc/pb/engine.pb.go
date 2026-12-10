@@ -539,6 +539,65 @@ func (PromptKind) EnumDescriptor() ([]byte, []int) {
 	return file_switchyard_v1_engine_proto_rawDescGZIP(), []int{8}
 }
 
+// ListTrigger says why a frontend lists a directory.
+type ListTrigger int32
+
+const (
+	ListTrigger_LIST_TRIGGER_UNSPECIFIED ListTrigger = 0
+	ListTrigger_LIST_TRIGGER_OPEN        ListTrigger = 1
+	ListTrigger_LIST_TRIGGER_FOCUS       ListTrigger = 2
+	ListTrigger_LIST_TRIGGER_EXPLICIT    ListTrigger = 3
+	ListTrigger_LIST_TRIGGER_EVENT       ListTrigger = 4
+	ListTrigger_LIST_TRIGGER_AWAIT       ListTrigger = 5
+)
+
+// Enum value maps for ListTrigger.
+var (
+	ListTrigger_name = map[int32]string{
+		0: "LIST_TRIGGER_UNSPECIFIED",
+		1: "LIST_TRIGGER_OPEN",
+		2: "LIST_TRIGGER_FOCUS",
+		3: "LIST_TRIGGER_EXPLICIT",
+		4: "LIST_TRIGGER_EVENT",
+		5: "LIST_TRIGGER_AWAIT",
+	}
+	ListTrigger_value = map[string]int32{
+		"LIST_TRIGGER_UNSPECIFIED": 0,
+		"LIST_TRIGGER_OPEN":        1,
+		"LIST_TRIGGER_FOCUS":       2,
+		"LIST_TRIGGER_EXPLICIT":    3,
+		"LIST_TRIGGER_EVENT":       4,
+		"LIST_TRIGGER_AWAIT":       5,
+	}
+)
+
+func (x ListTrigger) Enum() *ListTrigger {
+	p := new(ListTrigger)
+	*p = x
+	return p
+}
+
+func (x ListTrigger) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ListTrigger) Descriptor() protoreflect.EnumDescriptor {
+	return file_switchyard_v1_engine_proto_enumTypes[9].Descriptor()
+}
+
+func (ListTrigger) Type() protoreflect.EnumType {
+	return &file_switchyard_v1_engine_proto_enumTypes[9]
+}
+
+func (x ListTrigger) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ListTrigger.Descriptor instead.
+func (ListTrigger) EnumDescriptor() ([]byte, []int) {
+	return file_switchyard_v1_engine_proto_rawDescGZIP(), []int{9}
+}
+
 type Filters struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Include       []string               `protobuf:"bytes,1,rep,name=include" json:"include,omitempty"`
@@ -1742,7 +1801,10 @@ type Event struct {
 	DirChanged *Location `protobuf:"bytes,4,opt,name=dir_changed,json=dirChanged" json:"dir_changed,omitempty"`
 	// The first event of every subscription (feature "subscribe-ready"): from here on, the
 	// subscriber gets every matching event and answers matching prompts.
-	Ready         bool `protobuf:"varint,5,opt,name=ready" json:"ready,omitempty"`
+	Ready bool `protobuf:"varint,5,opt,name=ready" json:"ready,omitempty"`
+	// With dir_changed, how the cached listing changed (feature "list-cache"). Without it,
+	// the subscriber lists the directory again.
+	DirDelta      *DirDelta `protobuf:"bytes,6,opt,name=dir_delta,json=dirDelta" json:"dir_delta,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1810,6 +1872,90 @@ func (x *Event) GetReady() bool {
 		return x.Ready
 	}
 	return false
+}
+
+func (x *Event) GetDirDelta() *DirDelta {
+	if x != nil {
+		return x.DirDelta
+	}
+	return nil
+}
+
+// DirDelta turns version from of a cached listing into version to.
+type DirDelta struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          uint64                 `protobuf:"varint,1,opt,name=from" json:"from,omitempty"`
+	To            uint64                 `protobuf:"varint,2,opt,name=to" json:"to,omitempty"`
+	Upserts       []*Entry               `protobuf:"bytes,3,rep,name=upserts" json:"upserts,omitempty"`
+	Removes       []string               `protobuf:"bytes,4,rep,name=removes" json:"removes,omitempty"`
+	Fetched       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=fetched" json:"fetched,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DirDelta) Reset() {
+	*x = DirDelta{}
+	mi := &file_switchyard_v1_engine_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DirDelta) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DirDelta) ProtoMessage() {}
+
+func (x *DirDelta) ProtoReflect() protoreflect.Message {
+	mi := &file_switchyard_v1_engine_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DirDelta.ProtoReflect.Descriptor instead.
+func (*DirDelta) Descriptor() ([]byte, []int) {
+	return file_switchyard_v1_engine_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DirDelta) GetFrom() uint64 {
+	if x != nil {
+		return x.From
+	}
+	return 0
+}
+
+func (x *DirDelta) GetTo() uint64 {
+	if x != nil {
+		return x.To
+	}
+	return 0
+}
+
+func (x *DirDelta) GetUpserts() []*Entry {
+	if x != nil {
+		return x.Upserts
+	}
+	return nil
+}
+
+func (x *DirDelta) GetRemoves() []string {
+	if x != nil {
+		return x.Removes
+	}
+	return nil
+}
+
+func (x *DirDelta) GetFetched() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Fetched
+	}
+	return nil
 }
 
 var File_switchyard_v1_engine_proto protoreflect.FileDescriptor
@@ -1939,14 +2085,21 @@ const file_switchyard_v1_engine_proto_rawDesc = "" +
 	"\aprompts\x18\x02 \x01(\bR\aprompts\x12+\n" +
 	"\x04dirs\x18\x03 \x03(\v2\x17.switchyard.v1.LocationR\x04dirs\x12\x17\n" +
 	"\ano_jobs\x18\x04 \x01(\bR\x06noJobs\x12$\n" +
-	"\x0eno_job_prompts\x18\x05 \x01(\bR\fnoJobPrompts\"\xdd\x01\n" +
+	"\x0eno_job_prompts\x18\x05 \x01(\bR\fnoJobPrompts\"\x93\x02\n" +
 	"\x05Event\x12)\n" +
 	"\x03job\x18\x01 \x01(\v2\x17.switchyard.v1.JobStateR\x03job\x124\n" +
 	"\x06prompt\x18\x02 \x01(\v2\x1c.switchyard.v1.PromptRequestR\x06prompt\x12#\n" +
 	"\rprompt_closed\x18\x03 \x01(\tR\fpromptClosed\x128\n" +
 	"\vdir_changed\x18\x04 \x01(\v2\x17.switchyard.v1.LocationR\n" +
 	"dirChanged\x12\x14\n" +
-	"\x05ready\x18\x05 \x01(\bR\x05ready*\x88\x01\n" +
+	"\x05ready\x18\x05 \x01(\bR\x05ready\x124\n" +
+	"\tdir_delta\x18\x06 \x01(\v2\x17.switchyard.v1.DirDeltaR\bdirDelta\"\xae\x01\n" +
+	"\bDirDelta\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\x04R\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\x04R\x02to\x12.\n" +
+	"\aupserts\x18\x03 \x03(\v2\x14.switchyard.v1.EntryR\aupserts\x12\x18\n" +
+	"\aremoves\x18\x04 \x03(\tR\aremoves\x124\n" +
+	"\afetched\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\afetched*\x88\x01\n" +
 	"\aJobKind\x12\x18\n" +
 	"\x14JOB_KIND_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rJOB_KIND_COPY\x10\x01\x12\x11\n" +
@@ -2009,7 +2162,14 @@ const file_switchyard_v1_engine_proto_rawDesc = "" +
 	"\x13PROMPT_KIND_CONFIRM\x10\x01\x12\x16\n" +
 	"\x12PROMPT_KIND_CHOICE\x10\x02\x12\x14\n" +
 	"\x10PROMPT_KIND_TEXT\x10\x03\x12\x16\n" +
-	"\x12PROMPT_KIND_SECRET\x10\x04B3Z*samuelks.com/switchyard/internal/rpc/pb;pb\x92\x03\x04\b\x02 \x03b\beditionsp\xe8\a"
+	"\x12PROMPT_KIND_SECRET\x10\x04*\xa5\x01\n" +
+	"\vListTrigger\x12\x1c\n" +
+	"\x18LIST_TRIGGER_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11LIST_TRIGGER_OPEN\x10\x01\x12\x16\n" +
+	"\x12LIST_TRIGGER_FOCUS\x10\x02\x12\x19\n" +
+	"\x15LIST_TRIGGER_EXPLICIT\x10\x03\x12\x16\n" +
+	"\x12LIST_TRIGGER_EVENT\x10\x04\x12\x16\n" +
+	"\x12LIST_TRIGGER_AWAIT\x10\x05B3Z*samuelks.com/switchyard/internal/rpc/pb;pb\x92\x03\x04\b\x02 \x03b\beditionsp\xe8\a"
 
 var (
 	file_switchyard_v1_engine_proto_rawDescOnce sync.Once
@@ -2023,8 +2183,8 @@ func file_switchyard_v1_engine_proto_rawDescGZIP() []byte {
 	return file_switchyard_v1_engine_proto_rawDescData
 }
 
-var file_switchyard_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_switchyard_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_switchyard_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_switchyard_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_switchyard_v1_engine_proto_goTypes = []any{
 	(JobKind)(0),                  // 0: switchyard.v1.JobKind
 	(ConflictPolicy)(0),           // 1: switchyard.v1.ConflictPolicy
@@ -2035,68 +2195,74 @@ var file_switchyard_v1_engine_proto_goTypes = []any{
 	(JobStateKind)(0),             // 6: switchyard.v1.JobStateKind
 	(JobOpKind)(0),                // 7: switchyard.v1.JobOpKind
 	(PromptKind)(0),               // 8: switchyard.v1.PromptKind
-	(*Filters)(nil),               // 9: switchyard.v1.Filters
-	(*SyncOptions)(nil),           // 10: switchyard.v1.SyncOptions
-	(*JobSpec)(nil),               // 11: switchyard.v1.JobSpec
-	(*CurrentTask)(nil),           // 12: switchyard.v1.CurrentTask
-	(*Progress)(nil),              // 13: switchyard.v1.Progress
-	(*TaskError)(nil),             // 14: switchyard.v1.TaskError
-	(*PlanEntry)(nil),             // 15: switchyard.v1.PlanEntry
-	(*JobState)(nil),              // 16: switchyard.v1.JobState
-	(*JobOp)(nil),                 // 17: switchyard.v1.JobOp
-	(*Prompt)(nil),                // 18: switchyard.v1.Prompt
-	(*PromptRequest)(nil),         // 19: switchyard.v1.PromptRequest
-	(*Answer)(nil),                // 20: switchyard.v1.Answer
-	(*EventFilter)(nil),           // 21: switchyard.v1.EventFilter
-	(*Event)(nil),                 // 22: switchyard.v1.Event
-	nil,                           // 23: switchyard.v1.JobSpec.OptionsEntry
-	nil,                           // 24: switchyard.v1.JobSpec.SecretsEntry
-	nil,                           // 25: switchyard.v1.JobOp.SecretsEntry
-	(*Location)(nil),              // 26: switchyard.v1.Location
-	(*DownloadSource)(nil),        // 27: switchyard.v1.DownloadSource
-	(*durationpb.Duration)(nil),   // 28: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil), // 29: google.protobuf.Timestamp
+	(ListTrigger)(0),              // 9: switchyard.v1.ListTrigger
+	(*Filters)(nil),               // 10: switchyard.v1.Filters
+	(*SyncOptions)(nil),           // 11: switchyard.v1.SyncOptions
+	(*JobSpec)(nil),               // 12: switchyard.v1.JobSpec
+	(*CurrentTask)(nil),           // 13: switchyard.v1.CurrentTask
+	(*Progress)(nil),              // 14: switchyard.v1.Progress
+	(*TaskError)(nil),             // 15: switchyard.v1.TaskError
+	(*PlanEntry)(nil),             // 16: switchyard.v1.PlanEntry
+	(*JobState)(nil),              // 17: switchyard.v1.JobState
+	(*JobOp)(nil),                 // 18: switchyard.v1.JobOp
+	(*Prompt)(nil),                // 19: switchyard.v1.Prompt
+	(*PromptRequest)(nil),         // 20: switchyard.v1.PromptRequest
+	(*Answer)(nil),                // 21: switchyard.v1.Answer
+	(*EventFilter)(nil),           // 22: switchyard.v1.EventFilter
+	(*Event)(nil),                 // 23: switchyard.v1.Event
+	(*DirDelta)(nil),              // 24: switchyard.v1.DirDelta
+	nil,                           // 25: switchyard.v1.JobSpec.OptionsEntry
+	nil,                           // 26: switchyard.v1.JobSpec.SecretsEntry
+	nil,                           // 27: switchyard.v1.JobOp.SecretsEntry
+	(*Location)(nil),              // 28: switchyard.v1.Location
+	(*DownloadSource)(nil),        // 29: switchyard.v1.DownloadSource
+	(*durationpb.Duration)(nil),   // 30: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil), // 31: google.protobuf.Timestamp
+	(*Entry)(nil),                 // 32: switchyard.v1.Entry
 }
 var file_switchyard_v1_engine_proto_depIdxs = []int32{
 	5,  // 0: switchyard.v1.SyncOptions.compare:type_name -> switchyard.v1.CompareMode
 	0,  // 1: switchyard.v1.JobSpec.kind:type_name -> switchyard.v1.JobKind
-	26, // 2: switchyard.v1.JobSpec.sources:type_name -> switchyard.v1.Location
-	26, // 3: switchyard.v1.JobSpec.dest:type_name -> switchyard.v1.Location
+	28, // 2: switchyard.v1.JobSpec.sources:type_name -> switchyard.v1.Location
+	28, // 3: switchyard.v1.JobSpec.dest:type_name -> switchyard.v1.Location
 	1,  // 4: switchyard.v1.JobSpec.conflict:type_name -> switchyard.v1.ConflictPolicy
 	2,  // 5: switchyard.v1.JobSpec.symlinks:type_name -> switchyard.v1.SymlinkMode
-	9,  // 6: switchyard.v1.JobSpec.filters:type_name -> switchyard.v1.Filters
+	10, // 6: switchyard.v1.JobSpec.filters:type_name -> switchyard.v1.Filters
 	3,  // 7: switchyard.v1.JobSpec.delete_mode:type_name -> switchyard.v1.DeleteMode
 	4,  // 8: switchyard.v1.JobSpec.trash_fallback:type_name -> switchyard.v1.TrashFallback
-	27, // 9: switchyard.v1.JobSpec.download:type_name -> switchyard.v1.DownloadSource
-	10, // 10: switchyard.v1.JobSpec.sync:type_name -> switchyard.v1.SyncOptions
-	23, // 11: switchyard.v1.JobSpec.options:type_name -> switchyard.v1.JobSpec.OptionsEntry
-	24, // 12: switchyard.v1.JobSpec.secrets:type_name -> switchyard.v1.JobSpec.SecretsEntry
-	28, // 13: switchyard.v1.Progress.eta:type_name -> google.protobuf.Duration
-	12, // 14: switchyard.v1.Progress.current:type_name -> switchyard.v1.CurrentTask
-	29, // 15: switchyard.v1.TaskError.time:type_name -> google.protobuf.Timestamp
-	11, // 16: switchyard.v1.JobState.spec:type_name -> switchyard.v1.JobSpec
+	29, // 9: switchyard.v1.JobSpec.download:type_name -> switchyard.v1.DownloadSource
+	11, // 10: switchyard.v1.JobSpec.sync:type_name -> switchyard.v1.SyncOptions
+	25, // 11: switchyard.v1.JobSpec.options:type_name -> switchyard.v1.JobSpec.OptionsEntry
+	26, // 12: switchyard.v1.JobSpec.secrets:type_name -> switchyard.v1.JobSpec.SecretsEntry
+	30, // 13: switchyard.v1.Progress.eta:type_name -> google.protobuf.Duration
+	13, // 14: switchyard.v1.Progress.current:type_name -> switchyard.v1.CurrentTask
+	31, // 15: switchyard.v1.TaskError.time:type_name -> google.protobuf.Timestamp
+	12, // 16: switchyard.v1.JobState.spec:type_name -> switchyard.v1.JobSpec
 	6,  // 17: switchyard.v1.JobState.state:type_name -> switchyard.v1.JobStateKind
-	13, // 18: switchyard.v1.JobState.progress:type_name -> switchyard.v1.Progress
-	14, // 19: switchyard.v1.JobState.errors:type_name -> switchyard.v1.TaskError
-	15, // 20: switchyard.v1.JobState.plan:type_name -> switchyard.v1.PlanEntry
-	29, // 21: switchyard.v1.JobState.created:type_name -> google.protobuf.Timestamp
-	29, // 22: switchyard.v1.JobState.started:type_name -> google.protobuf.Timestamp
-	29, // 23: switchyard.v1.JobState.finished:type_name -> google.protobuf.Timestamp
+	14, // 18: switchyard.v1.JobState.progress:type_name -> switchyard.v1.Progress
+	15, // 19: switchyard.v1.JobState.errors:type_name -> switchyard.v1.TaskError
+	16, // 20: switchyard.v1.JobState.plan:type_name -> switchyard.v1.PlanEntry
+	31, // 21: switchyard.v1.JobState.created:type_name -> google.protobuf.Timestamp
+	31, // 22: switchyard.v1.JobState.started:type_name -> google.protobuf.Timestamp
+	31, // 23: switchyard.v1.JobState.finished:type_name -> google.protobuf.Timestamp
 	7,  // 24: switchyard.v1.JobOp.kind:type_name -> switchyard.v1.JobOpKind
 	1,  // 25: switchyard.v1.JobOp.conflict:type_name -> switchyard.v1.ConflictPolicy
 	4,  // 26: switchyard.v1.JobOp.trash_fallback:type_name -> switchyard.v1.TrashFallback
-	25, // 27: switchyard.v1.JobOp.secrets:type_name -> switchyard.v1.JobOp.SecretsEntry
+	27, // 27: switchyard.v1.JobOp.secrets:type_name -> switchyard.v1.JobOp.SecretsEntry
 	8,  // 28: switchyard.v1.Prompt.kind:type_name -> switchyard.v1.PromptKind
-	18, // 29: switchyard.v1.PromptRequest.prompt:type_name -> switchyard.v1.Prompt
-	26, // 30: switchyard.v1.EventFilter.dirs:type_name -> switchyard.v1.Location
-	16, // 31: switchyard.v1.Event.job:type_name -> switchyard.v1.JobState
-	19, // 32: switchyard.v1.Event.prompt:type_name -> switchyard.v1.PromptRequest
-	26, // 33: switchyard.v1.Event.dir_changed:type_name -> switchyard.v1.Location
-	34, // [34:34] is the sub-list for method output_type
-	34, // [34:34] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	19, // 29: switchyard.v1.PromptRequest.prompt:type_name -> switchyard.v1.Prompt
+	28, // 30: switchyard.v1.EventFilter.dirs:type_name -> switchyard.v1.Location
+	17, // 31: switchyard.v1.Event.job:type_name -> switchyard.v1.JobState
+	20, // 32: switchyard.v1.Event.prompt:type_name -> switchyard.v1.PromptRequest
+	28, // 33: switchyard.v1.Event.dir_changed:type_name -> switchyard.v1.Location
+	24, // 34: switchyard.v1.Event.dir_delta:type_name -> switchyard.v1.DirDelta
+	32, // 35: switchyard.v1.DirDelta.upserts:type_name -> switchyard.v1.Entry
+	31, // 36: switchyard.v1.DirDelta.fetched:type_name -> google.protobuf.Timestamp
+	37, // [37:37] is the sub-list for method output_type
+	37, // [37:37] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_switchyard_v1_engine_proto_init() }
@@ -2111,8 +2277,8 @@ func file_switchyard_v1_engine_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_switchyard_v1_engine_proto_rawDesc), len(file_switchyard_v1_engine_proto_rawDesc)),
-			NumEnums:      9,
-			NumMessages:   17,
+			NumEnums:      10,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -387,7 +387,7 @@ type subscriber struct {
 	mu     sync.Mutex
 	queue  []Event
 	jobIdx map[JobID]int
-	dirs   map[vfs.Location]bool // directory events queued
+	dirs   map[vfs.Location]int // queue index of each directory's event
 	done   bool
 }
 
@@ -405,13 +405,18 @@ func (s *subscriber) push(ev Event) {
 		s.jobIdx[ev.Job.ID] = len(s.queue)
 	}
 	if d := ev.DirChanged; d != nil {
-		if s.dirs[*d] {
+		if i, ok := s.dirs[*d]; ok {
+			// Two queued changes to one directory: a delta can't be dropped, so a merge
+			// without one makes the subscriber list again.
+			if s.queue[i].DirDelta != nil || ev.DirDelta != nil {
+				s.queue[i] = Event{DirChanged: d}
+			}
 			return
 		}
 		if s.dirs == nil {
-			s.dirs = make(map[vfs.Location]bool)
+			s.dirs = make(map[vfs.Location]int)
 		}
-		s.dirs[*d] = true
+		s.dirs[*d] = len(s.queue)
 	}
 	s.queue = append(s.queue, ev)
 	select {
@@ -456,9 +461,14 @@ func (r *Runner) broadcastLocked(job JobID, ev Event) {
 
 // NotifyDir tells subscribers watching dir that its listing changed.
 func (r *Runner) NotifyDir(dir vfs.Location) {
+	r.NotifyDirDelta(dir, nil)
+}
+
+// NotifyDirDelta tells subscribers watching dir how its cached listing changed.
+func (r *Runner) NotifyDirDelta(dir vfs.Location, delta *DirDelta) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.broadcastLocked("", Event{DirChanged: &dir})
+	r.broadcastLocked("", Event{DirChanged: &dir, DirDelta: delta})
 }
 
 // Subscribe streams events matching filter until ctx ends or the runner closes; the last

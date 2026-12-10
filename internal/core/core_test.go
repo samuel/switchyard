@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,7 +33,19 @@ type env struct {
 	s      *Session
 	stores map[string]*mem.Store
 	events chan Event
+	slow   atomic.Int64 // delay of each listing on site "cached", in nanoseconds
 }
+
+// cachedFS is a mem backend whose listings the engine caches, as for SFTP.
+type cachedFS struct{ *mem.FS }
+
+func (c cachedFS) Info() vfs.Info {
+	i := c.FS.Info()
+	i.Caps.ListCache = vfs.ListCacheDefault
+	return i
+}
+
+func (c cachedFS) Supports(name string) bool { return name != "Watcher" }
 
 // plainFS hides a mem backend's optional capabilities and offset reads.
 type plainFS struct{ vfs.FS }
@@ -45,11 +58,21 @@ func (p plainFS) Info() vfs.Info {
 
 func newEnv(t *testing.T, opts Options) *env {
 	t.Helper()
-	e := &env{t: t, stores: map[string]*mem.Store{"a": mem.NewStore(), "b": mem.NewStore(), "plain": mem.NewStore()}}
+	e := &env{t: t, stores: map[string]*mem.Store{"a": mem.NewStore(), "b": mem.NewStore(), "plain": mem.NewStore(), "cached": mem.NewStore()}}
 	reg := registry.New()
 	reg.Register("mem", func(_ context.Context, cfg registry.SiteConfig, _ registry.Prompter) (vfs.FS, error) {
-		if cfg.Name == "plain" {
+		switch cfg.Name {
+		case "plain":
 			return plainFS{e.stores[cfg.Name].NewFS()}, nil
+		case "cached":
+			fsys := e.stores[cfg.Name].NewFS()
+			fsys.SetFaults(mem.Faults{Inject: func(op, _ string, _ int64) error {
+				if op == "list" {
+					time.Sleep(time.Duration(e.slow.Load()))
+				}
+				return nil
+			}})
+			return cachedFS{fsys}, nil
 		}
 		return e.stores[cfg.Name].NewFS(), nil
 	})
@@ -648,4 +671,44 @@ func TestActionsAndUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.waitPanel(0, ">f made")
+}
+
+// Re-entering a directory shows its cached listing at once, then the server's state.
+func TestCachedListing(t *testing.T) {
+	e := newEnv(t, Options{})
+	e.files("cached", "dir/x=", "dir/y=", "other/")
+	e.nav(0, "cached", "/dir")
+	e.nav(0, "cached", "/other")
+	e.files("cached", "dir/z=") // changed on the server, unknown to the engine
+	e.slow.Store(int64(500 * time.Millisecond))
+
+	start := time.Now()
+	e.nav(0, "cached", "/dir")
+	if d := time.Since(start); d > 250*time.Millisecond {
+		t.Errorf("re-entering took %v", d)
+	}
+	e.want(0, ">.. x y")
+	if st := e.s.Panel(0); !st.Revalidating || st.Loading {
+		t.Errorf("revalidating %v, loading %v", st.Revalidating, st.Loading)
+	}
+	e.waitPanel(0, ".. x y z")
+	if st := e.s.Panel(0); st.Revalidating {
+		t.Error("still revalidating")
+	}
+
+	// Focus revalidates only listings older than its threshold.
+	e.slow.Store(0)
+	e.files("cached", "dir/w=")
+	if err := e.s.Revalidate(t.Context(), 0); err != nil {
+		t.Fatal(err)
+	}
+	if st := e.s.Panel(0); st.Revalidating {
+		t.Error("a fresh listing is revalidating on focus")
+	}
+	e.want(0, ">.. x y z")
+	// An explicit refresh lists again.
+	if err := e.s.Refresh(t.Context(), 0); err != nil {
+		t.Fatal(err)
+	}
+	e.want(0, ">.. w x y z")
 }

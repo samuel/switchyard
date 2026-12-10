@@ -224,6 +224,15 @@ func (m *model) do(fn func(ctx context.Context) error) tea.Cmd {
 	}
 }
 
+// revalidate lists panel p's directory again if its cached listing may be out of date;
+// the listing on display stays until the new one arrives.
+func (m *model) revalidate(p int) tea.Cmd {
+	return func() tea.Msg {
+		_ = m.sess.Revalidate(m.ctx, p) // failures show in the panel
+		return nil
+	}
+}
+
 // Update implements tea.Model.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -232,6 +241,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmd, m.waitInbox())
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+	case tea.FocusMsg:
+		var cmds []tea.Cmd
+		for i := range m.sess.Panels() {
+			cmds = append(cmds, m.revalidate(i))
+		}
+		return m, tea.Batch(cmds...)
 	case tea.KeyPressMsg:
 		return m, m.keyPress(msg)
 	case tea.MouseMsg:
@@ -478,6 +493,7 @@ func (m *model) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.ReportFocus = true
 	st := m.states[m.active]
 	v.WindowTitle = "yard: " + ansi.Strip(showLoc(st.Location))
 	return v

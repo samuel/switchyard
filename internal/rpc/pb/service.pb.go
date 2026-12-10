@@ -978,6 +978,151 @@ func (*AnswerPromptResponse) Descriptor() ([]byte, []int) {
 	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{17}
 }
 
+type ListDirRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Dir     *Location              `protobuf:"bytes,1,opt,name=dir" json:"dir,omitempty"`
+	Trigger ListTrigger            `protobuf:"varint,2,opt,name=trigger,enum=switchyard.v1.ListTrigger" json:"trigger,omitempty"`
+	// A version the client has: an answer at it leaves the entries out.
+	Since         uint64 `protobuf:"varint,3,opt,name=since" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDirRequest) Reset() {
+	*x = ListDirRequest{}
+	mi := &file_switchyard_v1_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDirRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDirRequest) ProtoMessage() {}
+
+func (x *ListDirRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_switchyard_v1_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDirRequest.ProtoReflect.Descriptor instead.
+func (*ListDirRequest) Descriptor() ([]byte, []int) {
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ListDirRequest) GetDir() *Location {
+	if x != nil {
+		return x.Dir
+	}
+	return nil
+}
+
+func (x *ListDirRequest) GetTrigger() ListTrigger {
+	if x != nil {
+		return x.Trigger
+	}
+	return ListTrigger_LIST_TRIGGER_UNSPECIFIED
+}
+
+func (x *ListDirRequest) GetSince() uint64 {
+	if x != nil {
+		return x.Since
+	}
+	return 0
+}
+
+type ListDirResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entries       []*Entry               `protobuf:"bytes,1,rep,name=entries" json:"entries,omitempty"`
+	Version       uint64                 `protobuf:"varint,2,opt,name=version" json:"version,omitempty"`
+	Fetched       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=fetched" json:"fetched,omitempty"`
+	Cached        bool                   `protobuf:"varint,4,opt,name=cached" json:"cached,omitempty"`
+	Revalidating  bool                   `protobuf:"varint,5,opt,name=revalidating" json:"revalidating,omitempty"`
+	Unchanged     bool                   `protobuf:"varint,6,opt,name=unchanged" json:"unchanged,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDirResponse) Reset() {
+	*x = ListDirResponse{}
+	mi := &file_switchyard_v1_service_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDirResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDirResponse) ProtoMessage() {}
+
+func (x *ListDirResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_switchyard_v1_service_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDirResponse.ProtoReflect.Descriptor instead.
+func (*ListDirResponse) Descriptor() ([]byte, []int) {
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListDirResponse) GetEntries() []*Entry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *ListDirResponse) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ListDirResponse) GetFetched() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Fetched
+	}
+	return nil
+}
+
+func (x *ListDirResponse) GetCached() bool {
+	if x != nil {
+		return x.Cached
+	}
+	return false
+}
+
+func (x *ListDirResponse) GetRevalidating() bool {
+	if x != nil {
+		return x.Revalidating
+	}
+	return false
+}
+
+func (x *ListDirResponse) GetUnchanged() bool {
+	if x != nil {
+		return x.Unchanged
+	}
+	return false
+}
+
 type DescribeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Site          string                 `protobuf:"bytes,1,opt,name=site" json:"site,omitempty"`
@@ -987,7 +1132,7 @@ type DescribeRequest struct {
 
 func (x *DescribeRequest) Reset() {
 	*x = DescribeRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[18]
+	mi := &file_switchyard_v1_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +1144,7 @@ func (x *DescribeRequest) String() string {
 func (*DescribeRequest) ProtoMessage() {}
 
 func (x *DescribeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[18]
+	mi := &file_switchyard_v1_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +1157,7 @@ func (x *DescribeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeRequest.ProtoReflect.Descriptor instead.
 func (*DescribeRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{18}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DescribeRequest) GetSite() string {
@@ -1037,7 +1182,7 @@ type DescribeResponse struct {
 
 func (x *DescribeResponse) Reset() {
 	*x = DescribeResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[19]
+	mi := &file_switchyard_v1_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1049,7 +1194,7 @@ func (x *DescribeResponse) String() string {
 func (*DescribeResponse) ProtoMessage() {}
 
 func (x *DescribeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[19]
+	mi := &file_switchyard_v1_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1062,7 +1207,7 @@ func (x *DescribeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DescribeResponse.ProtoReflect.Descriptor instead.
 func (*DescribeResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{19}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DescribeResponse) GetInfo() *Info {
@@ -1117,7 +1262,7 @@ type StatRequest struct {
 
 func (x *StatRequest) Reset() {
 	*x = StatRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[20]
+	mi := &file_switchyard_v1_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +1274,7 @@ func (x *StatRequest) String() string {
 func (*StatRequest) ProtoMessage() {}
 
 func (x *StatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[20]
+	mi := &file_switchyard_v1_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +1287,7 @@ func (x *StatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatRequest.ProtoReflect.Descriptor instead.
 func (*StatRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{20}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StatRequest) GetSite() string {
@@ -1168,7 +1313,7 @@ type StatResponse struct {
 
 func (x *StatResponse) Reset() {
 	*x = StatResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[21]
+	mi := &file_switchyard_v1_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1325,7 @@ func (x *StatResponse) String() string {
 func (*StatResponse) ProtoMessage() {}
 
 func (x *StatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[21]
+	mi := &file_switchyard_v1_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1338,7 @@ func (x *StatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatResponse.ProtoReflect.Descriptor instead.
 func (*StatResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{21}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *StatResponse) GetEntry() *Entry {
@@ -1213,7 +1358,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[22]
+	mi := &file_switchyard_v1_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1225,7 +1370,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[22]
+	mi := &file_switchyard_v1_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1238,7 +1383,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{22}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListRequest) GetSite() string {
@@ -1264,7 +1409,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[23]
+	mi := &file_switchyard_v1_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1276,7 +1421,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[23]
+	mi := &file_switchyard_v1_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1289,7 +1434,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{23}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListResponse) GetEntries() []*Entry {
@@ -1313,7 +1458,7 @@ type OpenRequest struct {
 
 func (x *OpenRequest) Reset() {
 	*x = OpenRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[24]
+	mi := &file_switchyard_v1_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1325,7 +1470,7 @@ func (x *OpenRequest) String() string {
 func (*OpenRequest) ProtoMessage() {}
 
 func (x *OpenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[24]
+	mi := &file_switchyard_v1_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1338,7 +1483,7 @@ func (x *OpenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenRequest.ProtoReflect.Descriptor instead.
 func (*OpenRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{24}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *OpenRequest) GetSite() string {
@@ -1392,7 +1537,7 @@ type OpenResponse struct {
 
 func (x *OpenResponse) Reset() {
 	*x = OpenResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[25]
+	mi := &file_switchyard_v1_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1549,7 @@ func (x *OpenResponse) String() string {
 func (*OpenResponse) ProtoMessage() {}
 
 func (x *OpenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[25]
+	mi := &file_switchyard_v1_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1562,7 @@ func (x *OpenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenResponse.ProtoReflect.Descriptor instead.
 func (*OpenResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{25}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *OpenResponse) GetData() []byte {
@@ -1444,7 +1589,7 @@ type CreateStart struct {
 
 func (x *CreateStart) Reset() {
 	*x = CreateStart{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[26]
+	mi := &file_switchyard_v1_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1456,7 +1601,7 @@ func (x *CreateStart) String() string {
 func (*CreateStart) ProtoMessage() {}
 
 func (x *CreateStart) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[26]
+	mi := &file_switchyard_v1_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1469,7 +1614,7 @@ func (x *CreateStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateStart.ProtoReflect.Descriptor instead.
 func (*CreateStart) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{26}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreateStart) GetSite() string {
@@ -1552,7 +1697,7 @@ type CreateRequest struct {
 
 func (x *CreateRequest) Reset() {
 	*x = CreateRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[27]
+	mi := &file_switchyard_v1_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1709,7 @@ func (x *CreateRequest) String() string {
 func (*CreateRequest) ProtoMessage() {}
 
 func (x *CreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[27]
+	mi := &file_switchyard_v1_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1722,7 @@ func (x *CreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRequest.ProtoReflect.Descriptor instead.
 func (*CreateRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{27}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateRequest) GetMsg() isCreateRequest_Msg {
@@ -1659,7 +1804,7 @@ type CreateResponse struct {
 
 func (x *CreateResponse) Reset() {
 	*x = CreateResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[28]
+	mi := &file_switchyard_v1_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1671,7 +1816,7 @@ func (x *CreateResponse) String() string {
 func (*CreateResponse) ProtoMessage() {}
 
 func (x *CreateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[28]
+	mi := &file_switchyard_v1_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1684,7 +1829,7 @@ func (x *CreateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateResponse.ProtoReflect.Descriptor instead.
 func (*CreateResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{28}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{30}
 }
 
 type MkdirRequest struct {
@@ -1697,7 +1842,7 @@ type MkdirRequest struct {
 
 func (x *MkdirRequest) Reset() {
 	*x = MkdirRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[29]
+	mi := &file_switchyard_v1_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1709,7 +1854,7 @@ func (x *MkdirRequest) String() string {
 func (*MkdirRequest) ProtoMessage() {}
 
 func (x *MkdirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[29]
+	mi := &file_switchyard_v1_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1722,7 +1867,7 @@ func (x *MkdirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MkdirRequest.ProtoReflect.Descriptor instead.
 func (*MkdirRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{29}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MkdirRequest) GetSite() string {
@@ -1747,7 +1892,7 @@ type MkdirResponse struct {
 
 func (x *MkdirResponse) Reset() {
 	*x = MkdirResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[30]
+	mi := &file_switchyard_v1_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1759,7 +1904,7 @@ func (x *MkdirResponse) String() string {
 func (*MkdirResponse) ProtoMessage() {}
 
 func (x *MkdirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[30]
+	mi := &file_switchyard_v1_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1772,7 +1917,7 @@ func (x *MkdirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MkdirResponse.ProtoReflect.Descriptor instead.
 func (*MkdirResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{30}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{32}
 }
 
 type RemoveRequest struct {
@@ -1785,7 +1930,7 @@ type RemoveRequest struct {
 
 func (x *RemoveRequest) Reset() {
 	*x = RemoveRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[31]
+	mi := &file_switchyard_v1_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1797,7 +1942,7 @@ func (x *RemoveRequest) String() string {
 func (*RemoveRequest) ProtoMessage() {}
 
 func (x *RemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[31]
+	mi := &file_switchyard_v1_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1810,7 +1955,7 @@ func (x *RemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{31}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RemoveRequest) GetSite() string {
@@ -1835,7 +1980,7 @@ type RemoveResponse struct {
 
 func (x *RemoveResponse) Reset() {
 	*x = RemoveResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[32]
+	mi := &file_switchyard_v1_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1847,7 +1992,7 @@ func (x *RemoveResponse) String() string {
 func (*RemoveResponse) ProtoMessage() {}
 
 func (x *RemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[32]
+	mi := &file_switchyard_v1_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1860,7 +2005,7 @@ func (x *RemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveResponse.ProtoReflect.Descriptor instead.
 func (*RemoveResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{32}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{34}
 }
 
 type RenameRequest struct {
@@ -1875,7 +2020,7 @@ type RenameRequest struct {
 
 func (x *RenameRequest) Reset() {
 	*x = RenameRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[33]
+	mi := &file_switchyard_v1_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1887,7 +2032,7 @@ func (x *RenameRequest) String() string {
 func (*RenameRequest) ProtoMessage() {}
 
 func (x *RenameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[33]
+	mi := &file_switchyard_v1_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1900,7 +2045,7 @@ func (x *RenameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameRequest.ProtoReflect.Descriptor instead.
 func (*RenameRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{33}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RenameRequest) GetSite() string {
@@ -1939,7 +2084,7 @@ type RenameResponse struct {
 
 func (x *RenameResponse) Reset() {
 	*x = RenameResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[34]
+	mi := &file_switchyard_v1_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1951,7 +2096,7 @@ func (x *RenameResponse) String() string {
 func (*RenameResponse) ProtoMessage() {}
 
 func (x *RenameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[34]
+	mi := &file_switchyard_v1_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1964,7 +2109,7 @@ func (x *RenameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameResponse.ProtoReflect.Descriptor instead.
 func (*RenameResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{34}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{36}
 }
 
 // CopyFromRequest copies server-side within one site.
@@ -1979,7 +2124,7 @@ type CopyFromRequest struct {
 
 func (x *CopyFromRequest) Reset() {
 	*x = CopyFromRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[35]
+	mi := &file_switchyard_v1_service_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1991,7 +2136,7 @@ func (x *CopyFromRequest) String() string {
 func (*CopyFromRequest) ProtoMessage() {}
 
 func (x *CopyFromRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[35]
+	mi := &file_switchyard_v1_service_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2004,7 +2149,7 @@ func (x *CopyFromRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyFromRequest.ProtoReflect.Descriptor instead.
 func (*CopyFromRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{35}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CopyFromRequest) GetSite() string {
@@ -2036,7 +2181,7 @@ type CopyFromResponse struct {
 
 func (x *CopyFromResponse) Reset() {
 	*x = CopyFromResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[36]
+	mi := &file_switchyard_v1_service_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +2193,7 @@ func (x *CopyFromResponse) String() string {
 func (*CopyFromResponse) ProtoMessage() {}
 
 func (x *CopyFromResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[36]
+	mi := &file_switchyard_v1_service_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +2206,7 @@ func (x *CopyFromResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyFromResponse.ProtoReflect.Descriptor instead.
 func (*CopyFromResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{36}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{38}
 }
 
 type RemoveAllRequest struct {
@@ -2074,7 +2219,7 @@ type RemoveAllRequest struct {
 
 func (x *RemoveAllRequest) Reset() {
 	*x = RemoveAllRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[37]
+	mi := &file_switchyard_v1_service_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2086,7 +2231,7 @@ func (x *RemoveAllRequest) String() string {
 func (*RemoveAllRequest) ProtoMessage() {}
 
 func (x *RemoveAllRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[37]
+	mi := &file_switchyard_v1_service_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2099,7 +2244,7 @@ func (x *RemoveAllRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAllRequest.ProtoReflect.Descriptor instead.
 func (*RemoveAllRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{37}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RemoveAllRequest) GetSite() string {
@@ -2124,7 +2269,7 @@ type RemoveAllResponse struct {
 
 func (x *RemoveAllResponse) Reset() {
 	*x = RemoveAllResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[38]
+	mi := &file_switchyard_v1_service_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2281,7 @@ func (x *RemoveAllResponse) String() string {
 func (*RemoveAllResponse) ProtoMessage() {}
 
 func (x *RemoveAllResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[38]
+	mi := &file_switchyard_v1_service_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2294,7 @@ func (x *RemoveAllResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveAllResponse.ProtoReflect.Descriptor instead.
 func (*RemoveAllResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{38}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{40}
 }
 
 type CanTrashRequest struct {
@@ -2162,7 +2307,7 @@ type CanTrashRequest struct {
 
 func (x *CanTrashRequest) Reset() {
 	*x = CanTrashRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[39]
+	mi := &file_switchyard_v1_service_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2174,7 +2319,7 @@ func (x *CanTrashRequest) String() string {
 func (*CanTrashRequest) ProtoMessage() {}
 
 func (x *CanTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[39]
+	mi := &file_switchyard_v1_service_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2187,7 +2332,7 @@ func (x *CanTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CanTrashRequest.ProtoReflect.Descriptor instead.
 func (*CanTrashRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{39}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CanTrashRequest) GetSite() string {
@@ -2213,7 +2358,7 @@ type CanTrashResponse struct {
 
 func (x *CanTrashResponse) Reset() {
 	*x = CanTrashResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[40]
+	mi := &file_switchyard_v1_service_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2225,7 +2370,7 @@ func (x *CanTrashResponse) String() string {
 func (*CanTrashResponse) ProtoMessage() {}
 
 func (x *CanTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[40]
+	mi := &file_switchyard_v1_service_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2238,7 +2383,7 @@ func (x *CanTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CanTrashResponse.ProtoReflect.Descriptor instead.
 func (*CanTrashResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{40}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CanTrashResponse) GetOk() bool {
@@ -2258,7 +2403,7 @@ type TrashRequest struct {
 
 func (x *TrashRequest) Reset() {
 	*x = TrashRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[41]
+	mi := &file_switchyard_v1_service_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2270,7 +2415,7 @@ func (x *TrashRequest) String() string {
 func (*TrashRequest) ProtoMessage() {}
 
 func (x *TrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[41]
+	mi := &file_switchyard_v1_service_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +2428,7 @@ func (x *TrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashRequest.ProtoReflect.Descriptor instead.
 func (*TrashRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{41}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *TrashRequest) GetSite() string {
@@ -2308,7 +2453,7 @@ type TrashResponse struct {
 
 func (x *TrashResponse) Reset() {
 	*x = TrashResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[42]
+	mi := &file_switchyard_v1_service_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2320,7 +2465,7 @@ func (x *TrashResponse) String() string {
 func (*TrashResponse) ProtoMessage() {}
 
 func (x *TrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[42]
+	mi := &file_switchyard_v1_service_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2333,7 +2478,7 @@ func (x *TrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashResponse.ProtoReflect.Descriptor instead.
 func (*TrashResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{42}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{44}
 }
 
 type ChmodRequest struct {
@@ -2347,7 +2492,7 @@ type ChmodRequest struct {
 
 func (x *ChmodRequest) Reset() {
 	*x = ChmodRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[43]
+	mi := &file_switchyard_v1_service_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2359,7 +2504,7 @@ func (x *ChmodRequest) String() string {
 func (*ChmodRequest) ProtoMessage() {}
 
 func (x *ChmodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[43]
+	mi := &file_switchyard_v1_service_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2372,7 +2517,7 @@ func (x *ChmodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChmodRequest.ProtoReflect.Descriptor instead.
 func (*ChmodRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{43}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ChmodRequest) GetSite() string {
@@ -2404,7 +2549,7 @@ type ChmodResponse struct {
 
 func (x *ChmodResponse) Reset() {
 	*x = ChmodResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[44]
+	mi := &file_switchyard_v1_service_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2416,7 +2561,7 @@ func (x *ChmodResponse) String() string {
 func (*ChmodResponse) ProtoMessage() {}
 
 func (x *ChmodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[44]
+	mi := &file_switchyard_v1_service_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2429,7 +2574,7 @@ func (x *ChmodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChmodResponse.ProtoReflect.Descriptor instead.
 func (*ChmodResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{44}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{46}
 }
 
 type ChownRequest struct {
@@ -2444,7 +2589,7 @@ type ChownRequest struct {
 
 func (x *ChownRequest) Reset() {
 	*x = ChownRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[45]
+	mi := &file_switchyard_v1_service_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2456,7 +2601,7 @@ func (x *ChownRequest) String() string {
 func (*ChownRequest) ProtoMessage() {}
 
 func (x *ChownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[45]
+	mi := &file_switchyard_v1_service_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2469,7 +2614,7 @@ func (x *ChownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChownRequest.ProtoReflect.Descriptor instead.
 func (*ChownRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{45}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ChownRequest) GetSite() string {
@@ -2508,7 +2653,7 @@ type ChownResponse struct {
 
 func (x *ChownResponse) Reset() {
 	*x = ChownResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[46]
+	mi := &file_switchyard_v1_service_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2520,7 +2665,7 @@ func (x *ChownResponse) String() string {
 func (*ChownResponse) ProtoMessage() {}
 
 func (x *ChownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[46]
+	mi := &file_switchyard_v1_service_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2533,7 +2678,7 @@ func (x *ChownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChownResponse.ProtoReflect.Descriptor instead.
 func (*ChownResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{46}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{48}
 }
 
 type ChtimesRequest struct {
@@ -2547,7 +2692,7 @@ type ChtimesRequest struct {
 
 func (x *ChtimesRequest) Reset() {
 	*x = ChtimesRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[47]
+	mi := &file_switchyard_v1_service_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2704,7 @@ func (x *ChtimesRequest) String() string {
 func (*ChtimesRequest) ProtoMessage() {}
 
 func (x *ChtimesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[47]
+	mi := &file_switchyard_v1_service_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2717,7 @@ func (x *ChtimesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChtimesRequest.ProtoReflect.Descriptor instead.
 func (*ChtimesRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{47}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ChtimesRequest) GetSite() string {
@@ -2604,7 +2749,7 @@ type ChtimesResponse struct {
 
 func (x *ChtimesResponse) Reset() {
 	*x = ChtimesResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[48]
+	mi := &file_switchyard_v1_service_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2616,7 +2761,7 @@ func (x *ChtimesResponse) String() string {
 func (*ChtimesResponse) ProtoMessage() {}
 
 func (x *ChtimesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[48]
+	mi := &file_switchyard_v1_service_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2629,7 +2774,7 @@ func (x *ChtimesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChtimesResponse.ProtoReflect.Descriptor instead.
 func (*ChtimesResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{48}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{50}
 }
 
 type SymlinkRequest struct {
@@ -2643,7 +2788,7 @@ type SymlinkRequest struct {
 
 func (x *SymlinkRequest) Reset() {
 	*x = SymlinkRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[49]
+	mi := &file_switchyard_v1_service_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2655,7 +2800,7 @@ func (x *SymlinkRequest) String() string {
 func (*SymlinkRequest) ProtoMessage() {}
 
 func (x *SymlinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[49]
+	mi := &file_switchyard_v1_service_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2668,7 +2813,7 @@ func (x *SymlinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SymlinkRequest.ProtoReflect.Descriptor instead.
 func (*SymlinkRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{49}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SymlinkRequest) GetSite() string {
@@ -2700,7 +2845,7 @@ type SymlinkResponse struct {
 
 func (x *SymlinkResponse) Reset() {
 	*x = SymlinkResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[50]
+	mi := &file_switchyard_v1_service_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2712,7 +2857,7 @@ func (x *SymlinkResponse) String() string {
 func (*SymlinkResponse) ProtoMessage() {}
 
 func (x *SymlinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[50]
+	mi := &file_switchyard_v1_service_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2725,7 +2870,7 @@ func (x *SymlinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SymlinkResponse.ProtoReflect.Descriptor instead.
 func (*SymlinkResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{50}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{52}
 }
 
 type ReadlinkRequest struct {
@@ -2738,7 +2883,7 @@ type ReadlinkRequest struct {
 
 func (x *ReadlinkRequest) Reset() {
 	*x = ReadlinkRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[51]
+	mi := &file_switchyard_v1_service_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2750,7 +2895,7 @@ func (x *ReadlinkRequest) String() string {
 func (*ReadlinkRequest) ProtoMessage() {}
 
 func (x *ReadlinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[51]
+	mi := &file_switchyard_v1_service_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2763,7 +2908,7 @@ func (x *ReadlinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadlinkRequest.ProtoReflect.Descriptor instead.
 func (*ReadlinkRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{51}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ReadlinkRequest) GetSite() string {
@@ -2789,7 +2934,7 @@ type ReadlinkResponse struct {
 
 func (x *ReadlinkResponse) Reset() {
 	*x = ReadlinkResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[52]
+	mi := &file_switchyard_v1_service_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2801,7 +2946,7 @@ func (x *ReadlinkResponse) String() string {
 func (*ReadlinkResponse) ProtoMessage() {}
 
 func (x *ReadlinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[52]
+	mi := &file_switchyard_v1_service_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2814,7 +2959,7 @@ func (x *ReadlinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadlinkResponse.ProtoReflect.Descriptor instead.
 func (*ReadlinkResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{52}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ReadlinkResponse) GetTarget() string {
@@ -2835,7 +2980,7 @@ type HashRequest struct {
 
 func (x *HashRequest) Reset() {
 	*x = HashRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[53]
+	mi := &file_switchyard_v1_service_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2847,7 +2992,7 @@ func (x *HashRequest) String() string {
 func (*HashRequest) ProtoMessage() {}
 
 func (x *HashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[53]
+	mi := &file_switchyard_v1_service_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2860,7 +3005,7 @@ func (x *HashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HashRequest.ProtoReflect.Descriptor instead.
 func (*HashRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{53}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *HashRequest) GetSite() string {
@@ -2893,7 +3038,7 @@ type HashResponse struct {
 
 func (x *HashResponse) Reset() {
 	*x = HashResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[54]
+	mi := &file_switchyard_v1_service_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2905,7 +3050,7 @@ func (x *HashResponse) String() string {
 func (*HashResponse) ProtoMessage() {}
 
 func (x *HashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[54]
+	mi := &file_switchyard_v1_service_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2918,7 +3063,7 @@ func (x *HashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HashResponse.ProtoReflect.Descriptor instead.
 func (*HashResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{54}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *HashResponse) GetSum() []byte {
@@ -2938,7 +3083,7 @@ type UsageRequest struct {
 
 func (x *UsageRequest) Reset() {
 	*x = UsageRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[55]
+	mi := &file_switchyard_v1_service_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2950,7 +3095,7 @@ func (x *UsageRequest) String() string {
 func (*UsageRequest) ProtoMessage() {}
 
 func (x *UsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[55]
+	mi := &file_switchyard_v1_service_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2963,7 +3108,7 @@ func (x *UsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageRequest.ProtoReflect.Descriptor instead.
 func (*UsageRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{55}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *UsageRequest) GetSite() string {
@@ -2992,7 +3137,7 @@ type UsageResponse struct {
 
 func (x *UsageResponse) Reset() {
 	*x = UsageResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[56]
+	mi := &file_switchyard_v1_service_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +3149,7 @@ func (x *UsageResponse) String() string {
 func (*UsageResponse) ProtoMessage() {}
 
 func (x *UsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[56]
+	mi := &file_switchyard_v1_service_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +3162,7 @@ func (x *UsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageResponse.ProtoReflect.Descriptor instead.
 func (*UsageResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{56}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *UsageResponse) GetTotal() int64 {
@@ -3052,7 +3197,7 @@ type AppliesRequest struct {
 
 func (x *AppliesRequest) Reset() {
 	*x = AppliesRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[57]
+	mi := &file_switchyard_v1_service_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3064,7 +3209,7 @@ func (x *AppliesRequest) String() string {
 func (*AppliesRequest) ProtoMessage() {}
 
 func (x *AppliesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[57]
+	mi := &file_switchyard_v1_service_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3077,7 +3222,7 @@ func (x *AppliesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliesRequest.ProtoReflect.Descriptor instead.
 func (*AppliesRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{57}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *AppliesRequest) GetSite() string {
@@ -3110,7 +3255,7 @@ type AppliesResponse struct {
 
 func (x *AppliesResponse) Reset() {
 	*x = AppliesResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[58]
+	mi := &file_switchyard_v1_service_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3122,7 +3267,7 @@ func (x *AppliesResponse) String() string {
 func (*AppliesResponse) ProtoMessage() {}
 
 func (x *AppliesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[58]
+	mi := &file_switchyard_v1_service_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3135,7 +3280,7 @@ func (x *AppliesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppliesResponse.ProtoReflect.Descriptor instead.
 func (*AppliesResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{58}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *AppliesResponse) GetApplies() bool {
@@ -3155,7 +3300,7 @@ type RunActionRequest struct {
 
 func (x *RunActionRequest) Reset() {
 	*x = RunActionRequest{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[59]
+	mi := &file_switchyard_v1_service_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3167,7 +3312,7 @@ func (x *RunActionRequest) String() string {
 func (*RunActionRequest) ProtoMessage() {}
 
 func (x *RunActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[59]
+	mi := &file_switchyard_v1_service_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3180,7 +3325,7 @@ func (x *RunActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunActionRequest.ProtoReflect.Descriptor instead.
 func (*RunActionRequest) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{59}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *RunActionRequest) GetSite() string {
@@ -3210,7 +3355,7 @@ type RunActionResponse struct {
 
 func (x *RunActionResponse) Reset() {
 	*x = RunActionResponse{}
-	mi := &file_switchyard_v1_service_proto_msgTypes[60]
+	mi := &file_switchyard_v1_service_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3222,7 +3367,7 @@ func (x *RunActionResponse) String() string {
 func (*RunActionResponse) ProtoMessage() {}
 
 func (x *RunActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_switchyard_v1_service_proto_msgTypes[60]
+	mi := &file_switchyard_v1_service_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3235,7 +3380,7 @@ func (x *RunActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunActionResponse.ProtoReflect.Descriptor instead.
 func (*RunActionResponse) Descriptor() ([]byte, []int) {
-	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{60}
+	return file_switchyard_v1_service_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *RunActionResponse) GetMsg() isRunActionResponse_Msg {
@@ -3335,7 +3480,18 @@ const file_switchyard_v1_service_proto_rawDesc = "" +
 	"\x13AnswerPromptRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
 	"\x06answer\x18\x02 \x01(\v2\x15.switchyard.v1.AnswerR\x06answer\"\x16\n" +
-	"\x14AnswerPromptResponse\"%\n" +
+	"\x14AnswerPromptResponse\"\x87\x01\n" +
+	"\x0eListDirRequest\x12)\n" +
+	"\x03dir\x18\x01 \x01(\v2\x17.switchyard.v1.LocationR\x03dir\x124\n" +
+	"\atrigger\x18\x02 \x01(\x0e2\x1a.switchyard.v1.ListTriggerR\atrigger\x12\x14\n" +
+	"\x05since\x18\x03 \x01(\x04R\x05since\"\xeb\x01\n" +
+	"\x0fListDirResponse\x12.\n" +
+	"\aentries\x18\x01 \x03(\v2\x14.switchyard.v1.EntryR\aentries\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x04R\aversion\x124\n" +
+	"\afetched\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\afetched\x12\x16\n" +
+	"\x06cached\x18\x04 \x01(\bR\x06cached\x12\"\n" +
+	"\frevalidating\x18\x05 \x01(\bR\frevalidating\x12\x1c\n" +
+	"\tunchanged\x18\x06 \x01(\bR\tunchanged\"%\n" +
 	"\x0fDescribeRequest\x12\x12\n" +
 	"\x04site\x18\x01 \x01(\tR\x04site\"\xa2\x02\n" +
 	"\x10DescribeResponse\x12'\n" +
@@ -3490,14 +3646,15 @@ const file_switchyard_v1_service_proto_rawDesc = "" +
 	"\rDaemonService\x12B\n" +
 	"\x05Hello\x12\x1b.switchyard.v1.HelloRequest\x1a\x1c.switchyard.v1.HelloResponse\x12E\n" +
 	"\x06Status\x12\x1c.switchyard.v1.StatusRequest\x1a\x1d.switchyard.v1.StatusResponse\x12?\n" +
-	"\x04Stop\x12\x1a.switchyard.v1.StopRequest\x1a\x1b.switchyard.v1.StopResponse2\xca\x03\n" +
+	"\x04Stop\x12\x1a.switchyard.v1.StopRequest\x1a\x1b.switchyard.v1.StopResponse2\x96\x04\n" +
 	"\rEngineService\x12E\n" +
 	"\x06Submit\x12\x1c.switchyard.v1.SubmitRequest\x1a\x1d.switchyard.v1.SubmitResponse\x12?\n" +
 	"\x04Jobs\x12\x1a.switchyard.v1.JobsRequest\x1a\x1b.switchyard.v1.JobsResponse\x12<\n" +
 	"\x03Job\x12\x19.switchyard.v1.JobRequest\x1a\x1a.switchyard.v1.JobResponse\x12H\n" +
 	"\aControl\x12\x1d.switchyard.v1.ControlRequest\x1a\x1e.switchyard.v1.ControlResponse\x12P\n" +
 	"\tSubscribe\x12\x1f.switchyard.v1.SubscribeRequest\x1a .switchyard.v1.SubscribeResponse0\x01\x12W\n" +
-	"\fAnswerPrompt\x12\".switchyard.v1.AnswerPromptRequest\x1a#.switchyard.v1.AnswerPromptResponse2\xfc\v\n" +
+	"\fAnswerPrompt\x12\".switchyard.v1.AnswerPromptRequest\x1a#.switchyard.v1.AnswerPromptResponse\x12J\n" +
+	"\aListDir\x12\x1d.switchyard.v1.ListDirRequest\x1a\x1e.switchyard.v1.ListDirResponse0\x012\xfc\v\n" +
 	"\x11FileSystemService\x12K\n" +
 	"\bDescribe\x12\x1e.switchyard.v1.DescribeRequest\x1a\x1f.switchyard.v1.DescribeResponse\x12?\n" +
 	"\x04Stat\x12\x1a.switchyard.v1.StatRequest\x1a\x1b.switchyard.v1.StatResponse\x12A\n" +
@@ -3534,7 +3691,7 @@ func file_switchyard_v1_service_proto_rawDescGZIP() []byte {
 }
 
 var file_switchyard_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_switchyard_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_switchyard_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_switchyard_v1_service_proto_goTypes = []any{
 	(StopMode)(0),                 // 0: switchyard.v1.StopMode
 	(*HelloRequest)(nil),          // 1: switchyard.v1.HelloRequest
@@ -3555,163 +3712,173 @@ var file_switchyard_v1_service_proto_goTypes = []any{
 	(*SubscribeResponse)(nil),     // 16: switchyard.v1.SubscribeResponse
 	(*AnswerPromptRequest)(nil),   // 17: switchyard.v1.AnswerPromptRequest
 	(*AnswerPromptResponse)(nil),  // 18: switchyard.v1.AnswerPromptResponse
-	(*DescribeRequest)(nil),       // 19: switchyard.v1.DescribeRequest
-	(*DescribeResponse)(nil),      // 20: switchyard.v1.DescribeResponse
-	(*StatRequest)(nil),           // 21: switchyard.v1.StatRequest
-	(*StatResponse)(nil),          // 22: switchyard.v1.StatResponse
-	(*ListRequest)(nil),           // 23: switchyard.v1.ListRequest
-	(*ListResponse)(nil),          // 24: switchyard.v1.ListResponse
-	(*OpenRequest)(nil),           // 25: switchyard.v1.OpenRequest
-	(*OpenResponse)(nil),          // 26: switchyard.v1.OpenResponse
-	(*CreateStart)(nil),           // 27: switchyard.v1.CreateStart
-	(*CreateRequest)(nil),         // 28: switchyard.v1.CreateRequest
-	(*CreateResponse)(nil),        // 29: switchyard.v1.CreateResponse
-	(*MkdirRequest)(nil),          // 30: switchyard.v1.MkdirRequest
-	(*MkdirResponse)(nil),         // 31: switchyard.v1.MkdirResponse
-	(*RemoveRequest)(nil),         // 32: switchyard.v1.RemoveRequest
-	(*RemoveResponse)(nil),        // 33: switchyard.v1.RemoveResponse
-	(*RenameRequest)(nil),         // 34: switchyard.v1.RenameRequest
-	(*RenameResponse)(nil),        // 35: switchyard.v1.RenameResponse
-	(*CopyFromRequest)(nil),       // 36: switchyard.v1.CopyFromRequest
-	(*CopyFromResponse)(nil),      // 37: switchyard.v1.CopyFromResponse
-	(*RemoveAllRequest)(nil),      // 38: switchyard.v1.RemoveAllRequest
-	(*RemoveAllResponse)(nil),     // 39: switchyard.v1.RemoveAllResponse
-	(*CanTrashRequest)(nil),       // 40: switchyard.v1.CanTrashRequest
-	(*CanTrashResponse)(nil),      // 41: switchyard.v1.CanTrashResponse
-	(*TrashRequest)(nil),          // 42: switchyard.v1.TrashRequest
-	(*TrashResponse)(nil),         // 43: switchyard.v1.TrashResponse
-	(*ChmodRequest)(nil),          // 44: switchyard.v1.ChmodRequest
-	(*ChmodResponse)(nil),         // 45: switchyard.v1.ChmodResponse
-	(*ChownRequest)(nil),          // 46: switchyard.v1.ChownRequest
-	(*ChownResponse)(nil),         // 47: switchyard.v1.ChownResponse
-	(*ChtimesRequest)(nil),        // 48: switchyard.v1.ChtimesRequest
-	(*ChtimesResponse)(nil),       // 49: switchyard.v1.ChtimesResponse
-	(*SymlinkRequest)(nil),        // 50: switchyard.v1.SymlinkRequest
-	(*SymlinkResponse)(nil),       // 51: switchyard.v1.SymlinkResponse
-	(*ReadlinkRequest)(nil),       // 52: switchyard.v1.ReadlinkRequest
-	(*ReadlinkResponse)(nil),      // 53: switchyard.v1.ReadlinkResponse
-	(*HashRequest)(nil),           // 54: switchyard.v1.HashRequest
-	(*HashResponse)(nil),          // 55: switchyard.v1.HashResponse
-	(*UsageRequest)(nil),          // 56: switchyard.v1.UsageRequest
-	(*UsageResponse)(nil),         // 57: switchyard.v1.UsageResponse
-	(*AppliesRequest)(nil),        // 58: switchyard.v1.AppliesRequest
-	(*AppliesResponse)(nil),       // 59: switchyard.v1.AppliesResponse
-	(*RunActionRequest)(nil),      // 60: switchyard.v1.RunActionRequest
-	(*RunActionResponse)(nil),     // 61: switchyard.v1.RunActionResponse
-	nil,                           // 62: switchyard.v1.OpenRequest.ExtraEntry
-	nil,                           // 63: switchyard.v1.OpenRequest.SecretsEntry
-	nil,                           // 64: switchyard.v1.CreateStart.ExtraEntry
-	nil,                           // 65: switchyard.v1.CreateStart.SecretsEntry
-	(*timestamppb.Timestamp)(nil), // 66: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 67: google.protobuf.Duration
-	(*JobSpec)(nil),               // 68: switchyard.v1.JobSpec
-	(*JobState)(nil),              // 69: switchyard.v1.JobState
-	(*JobOp)(nil),                 // 70: switchyard.v1.JobOp
-	(*EventFilter)(nil),           // 71: switchyard.v1.EventFilter
-	(*Event)(nil),                 // 72: switchyard.v1.Event
-	(*Answer)(nil),                // 73: switchyard.v1.Answer
-	(*Info)(nil),                  // 74: switchyard.v1.Info
-	(HashCost)(0),                 // 75: switchyard.v1.HashCost
-	(*TrashInfo)(nil),             // 76: switchyard.v1.TrashInfo
-	(*ActionSpec)(nil),            // 77: switchyard.v1.ActionSpec
+	(*ListDirRequest)(nil),        // 19: switchyard.v1.ListDirRequest
+	(*ListDirResponse)(nil),       // 20: switchyard.v1.ListDirResponse
+	(*DescribeRequest)(nil),       // 21: switchyard.v1.DescribeRequest
+	(*DescribeResponse)(nil),      // 22: switchyard.v1.DescribeResponse
+	(*StatRequest)(nil),           // 23: switchyard.v1.StatRequest
+	(*StatResponse)(nil),          // 24: switchyard.v1.StatResponse
+	(*ListRequest)(nil),           // 25: switchyard.v1.ListRequest
+	(*ListResponse)(nil),          // 26: switchyard.v1.ListResponse
+	(*OpenRequest)(nil),           // 27: switchyard.v1.OpenRequest
+	(*OpenResponse)(nil),          // 28: switchyard.v1.OpenResponse
+	(*CreateStart)(nil),           // 29: switchyard.v1.CreateStart
+	(*CreateRequest)(nil),         // 30: switchyard.v1.CreateRequest
+	(*CreateResponse)(nil),        // 31: switchyard.v1.CreateResponse
+	(*MkdirRequest)(nil),          // 32: switchyard.v1.MkdirRequest
+	(*MkdirResponse)(nil),         // 33: switchyard.v1.MkdirResponse
+	(*RemoveRequest)(nil),         // 34: switchyard.v1.RemoveRequest
+	(*RemoveResponse)(nil),        // 35: switchyard.v1.RemoveResponse
+	(*RenameRequest)(nil),         // 36: switchyard.v1.RenameRequest
+	(*RenameResponse)(nil),        // 37: switchyard.v1.RenameResponse
+	(*CopyFromRequest)(nil),       // 38: switchyard.v1.CopyFromRequest
+	(*CopyFromResponse)(nil),      // 39: switchyard.v1.CopyFromResponse
+	(*RemoveAllRequest)(nil),      // 40: switchyard.v1.RemoveAllRequest
+	(*RemoveAllResponse)(nil),     // 41: switchyard.v1.RemoveAllResponse
+	(*CanTrashRequest)(nil),       // 42: switchyard.v1.CanTrashRequest
+	(*CanTrashResponse)(nil),      // 43: switchyard.v1.CanTrashResponse
+	(*TrashRequest)(nil),          // 44: switchyard.v1.TrashRequest
+	(*TrashResponse)(nil),         // 45: switchyard.v1.TrashResponse
+	(*ChmodRequest)(nil),          // 46: switchyard.v1.ChmodRequest
+	(*ChmodResponse)(nil),         // 47: switchyard.v1.ChmodResponse
+	(*ChownRequest)(nil),          // 48: switchyard.v1.ChownRequest
+	(*ChownResponse)(nil),         // 49: switchyard.v1.ChownResponse
+	(*ChtimesRequest)(nil),        // 50: switchyard.v1.ChtimesRequest
+	(*ChtimesResponse)(nil),       // 51: switchyard.v1.ChtimesResponse
+	(*SymlinkRequest)(nil),        // 52: switchyard.v1.SymlinkRequest
+	(*SymlinkResponse)(nil),       // 53: switchyard.v1.SymlinkResponse
+	(*ReadlinkRequest)(nil),       // 54: switchyard.v1.ReadlinkRequest
+	(*ReadlinkResponse)(nil),      // 55: switchyard.v1.ReadlinkResponse
+	(*HashRequest)(nil),           // 56: switchyard.v1.HashRequest
+	(*HashResponse)(nil),          // 57: switchyard.v1.HashResponse
+	(*UsageRequest)(nil),          // 58: switchyard.v1.UsageRequest
+	(*UsageResponse)(nil),         // 59: switchyard.v1.UsageResponse
+	(*AppliesRequest)(nil),        // 60: switchyard.v1.AppliesRequest
+	(*AppliesResponse)(nil),       // 61: switchyard.v1.AppliesResponse
+	(*RunActionRequest)(nil),      // 62: switchyard.v1.RunActionRequest
+	(*RunActionResponse)(nil),     // 63: switchyard.v1.RunActionResponse
+	nil,                           // 64: switchyard.v1.OpenRequest.ExtraEntry
+	nil,                           // 65: switchyard.v1.OpenRequest.SecretsEntry
+	nil,                           // 66: switchyard.v1.CreateStart.ExtraEntry
+	nil,                           // 67: switchyard.v1.CreateStart.SecretsEntry
+	(*timestamppb.Timestamp)(nil), // 68: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 69: google.protobuf.Duration
+	(*JobSpec)(nil),               // 70: switchyard.v1.JobSpec
+	(*JobState)(nil),              // 71: switchyard.v1.JobState
+	(*JobOp)(nil),                 // 72: switchyard.v1.JobOp
+	(*EventFilter)(nil),           // 73: switchyard.v1.EventFilter
+	(*Event)(nil),                 // 74: switchyard.v1.Event
+	(*Answer)(nil),                // 75: switchyard.v1.Answer
+	(*Location)(nil),              // 76: switchyard.v1.Location
+	(ListTrigger)(0),              // 77: switchyard.v1.ListTrigger
 	(*Entry)(nil),                 // 78: switchyard.v1.Entry
-	(*ActionRequest)(nil),         // 79: switchyard.v1.ActionRequest
-	(*ActionProgress)(nil),        // 80: switchyard.v1.ActionProgress
-	(*ActionResult)(nil),          // 81: switchyard.v1.ActionResult
+	(*Info)(nil),                  // 79: switchyard.v1.Info
+	(HashCost)(0),                 // 80: switchyard.v1.HashCost
+	(*TrashInfo)(nil),             // 81: switchyard.v1.TrashInfo
+	(*ActionSpec)(nil),            // 82: switchyard.v1.ActionSpec
+	(*ActionRequest)(nil),         // 83: switchyard.v1.ActionRequest
+	(*ActionProgress)(nil),        // 84: switchyard.v1.ActionProgress
+	(*ActionResult)(nil),          // 85: switchyard.v1.ActionResult
 }
 var file_switchyard_v1_service_proto_depIdxs = []int32{
-	66, // 0: switchyard.v1.StatusResponse.started:type_name -> google.protobuf.Timestamp
-	67, // 1: switchyard.v1.StatusResponse.idle_timeout:type_name -> google.protobuf.Duration
+	68, // 0: switchyard.v1.StatusResponse.started:type_name -> google.protobuf.Timestamp
+	69, // 1: switchyard.v1.StatusResponse.idle_timeout:type_name -> google.protobuf.Duration
 	0,  // 2: switchyard.v1.StopRequest.mode:type_name -> switchyard.v1.StopMode
-	68, // 3: switchyard.v1.SubmitRequest.spec:type_name -> switchyard.v1.JobSpec
-	69, // 4: switchyard.v1.JobsResponse.jobs:type_name -> switchyard.v1.JobState
-	69, // 5: switchyard.v1.JobResponse.job:type_name -> switchyard.v1.JobState
-	70, // 6: switchyard.v1.ControlRequest.op:type_name -> switchyard.v1.JobOp
-	71, // 7: switchyard.v1.SubscribeRequest.filter:type_name -> switchyard.v1.EventFilter
-	72, // 8: switchyard.v1.SubscribeResponse.event:type_name -> switchyard.v1.Event
-	73, // 9: switchyard.v1.AnswerPromptRequest.answer:type_name -> switchyard.v1.Answer
-	74, // 10: switchyard.v1.DescribeResponse.info:type_name -> switchyard.v1.Info
-	75, // 11: switchyard.v1.DescribeResponse.hash_cost:type_name -> switchyard.v1.HashCost
-	76, // 12: switchyard.v1.DescribeResponse.trash_info:type_name -> switchyard.v1.TrashInfo
-	77, // 13: switchyard.v1.DescribeResponse.actions:type_name -> switchyard.v1.ActionSpec
-	78, // 14: switchyard.v1.StatResponse.entry:type_name -> switchyard.v1.Entry
-	78, // 15: switchyard.v1.ListResponse.entries:type_name -> switchyard.v1.Entry
-	62, // 16: switchyard.v1.OpenRequest.extra:type_name -> switchyard.v1.OpenRequest.ExtraEntry
-	63, // 17: switchyard.v1.OpenRequest.secrets:type_name -> switchyard.v1.OpenRequest.SecretsEntry
-	66, // 18: switchyard.v1.CreateStart.mod_time:type_name -> google.protobuf.Timestamp
-	64, // 19: switchyard.v1.CreateStart.extra:type_name -> switchyard.v1.CreateStart.ExtraEntry
-	65, // 20: switchyard.v1.CreateStart.secrets:type_name -> switchyard.v1.CreateStart.SecretsEntry
-	27, // 21: switchyard.v1.CreateRequest.start:type_name -> switchyard.v1.CreateStart
-	66, // 22: switchyard.v1.ChtimesRequest.mtime:type_name -> google.protobuf.Timestamp
-	78, // 23: switchyard.v1.AppliesRequest.selection:type_name -> switchyard.v1.Entry
-	79, // 24: switchyard.v1.RunActionRequest.request:type_name -> switchyard.v1.ActionRequest
-	80, // 25: switchyard.v1.RunActionResponse.progress:type_name -> switchyard.v1.ActionProgress
-	81, // 26: switchyard.v1.RunActionResponse.result:type_name -> switchyard.v1.ActionResult
-	1,  // 27: switchyard.v1.DaemonService.Hello:input_type -> switchyard.v1.HelloRequest
-	3,  // 28: switchyard.v1.DaemonService.Status:input_type -> switchyard.v1.StatusRequest
-	5,  // 29: switchyard.v1.DaemonService.Stop:input_type -> switchyard.v1.StopRequest
-	7,  // 30: switchyard.v1.EngineService.Submit:input_type -> switchyard.v1.SubmitRequest
-	9,  // 31: switchyard.v1.EngineService.Jobs:input_type -> switchyard.v1.JobsRequest
-	11, // 32: switchyard.v1.EngineService.Job:input_type -> switchyard.v1.JobRequest
-	13, // 33: switchyard.v1.EngineService.Control:input_type -> switchyard.v1.ControlRequest
-	15, // 34: switchyard.v1.EngineService.Subscribe:input_type -> switchyard.v1.SubscribeRequest
-	17, // 35: switchyard.v1.EngineService.AnswerPrompt:input_type -> switchyard.v1.AnswerPromptRequest
-	19, // 36: switchyard.v1.FileSystemService.Describe:input_type -> switchyard.v1.DescribeRequest
-	21, // 37: switchyard.v1.FileSystemService.Stat:input_type -> switchyard.v1.StatRequest
-	23, // 38: switchyard.v1.FileSystemService.List:input_type -> switchyard.v1.ListRequest
-	25, // 39: switchyard.v1.FileSystemService.Open:input_type -> switchyard.v1.OpenRequest
-	28, // 40: switchyard.v1.FileSystemService.Create:input_type -> switchyard.v1.CreateRequest
-	30, // 41: switchyard.v1.FileSystemService.Mkdir:input_type -> switchyard.v1.MkdirRequest
-	32, // 42: switchyard.v1.FileSystemService.Remove:input_type -> switchyard.v1.RemoveRequest
-	34, // 43: switchyard.v1.FileSystemService.Rename:input_type -> switchyard.v1.RenameRequest
-	36, // 44: switchyard.v1.FileSystemService.CopyFrom:input_type -> switchyard.v1.CopyFromRequest
-	38, // 45: switchyard.v1.FileSystemService.RemoveAll:input_type -> switchyard.v1.RemoveAllRequest
-	40, // 46: switchyard.v1.FileSystemService.CanTrash:input_type -> switchyard.v1.CanTrashRequest
-	42, // 47: switchyard.v1.FileSystemService.Trash:input_type -> switchyard.v1.TrashRequest
-	44, // 48: switchyard.v1.FileSystemService.Chmod:input_type -> switchyard.v1.ChmodRequest
-	46, // 49: switchyard.v1.FileSystemService.Chown:input_type -> switchyard.v1.ChownRequest
-	48, // 50: switchyard.v1.FileSystemService.Chtimes:input_type -> switchyard.v1.ChtimesRequest
-	50, // 51: switchyard.v1.FileSystemService.Symlink:input_type -> switchyard.v1.SymlinkRequest
-	52, // 52: switchyard.v1.FileSystemService.Readlink:input_type -> switchyard.v1.ReadlinkRequest
-	54, // 53: switchyard.v1.FileSystemService.Hash:input_type -> switchyard.v1.HashRequest
-	56, // 54: switchyard.v1.FileSystemService.Usage:input_type -> switchyard.v1.UsageRequest
-	58, // 55: switchyard.v1.FileSystemService.Applies:input_type -> switchyard.v1.AppliesRequest
-	60, // 56: switchyard.v1.FileSystemService.RunAction:input_type -> switchyard.v1.RunActionRequest
-	2,  // 57: switchyard.v1.DaemonService.Hello:output_type -> switchyard.v1.HelloResponse
-	4,  // 58: switchyard.v1.DaemonService.Status:output_type -> switchyard.v1.StatusResponse
-	6,  // 59: switchyard.v1.DaemonService.Stop:output_type -> switchyard.v1.StopResponse
-	8,  // 60: switchyard.v1.EngineService.Submit:output_type -> switchyard.v1.SubmitResponse
-	10, // 61: switchyard.v1.EngineService.Jobs:output_type -> switchyard.v1.JobsResponse
-	12, // 62: switchyard.v1.EngineService.Job:output_type -> switchyard.v1.JobResponse
-	14, // 63: switchyard.v1.EngineService.Control:output_type -> switchyard.v1.ControlResponse
-	16, // 64: switchyard.v1.EngineService.Subscribe:output_type -> switchyard.v1.SubscribeResponse
-	18, // 65: switchyard.v1.EngineService.AnswerPrompt:output_type -> switchyard.v1.AnswerPromptResponse
-	20, // 66: switchyard.v1.FileSystemService.Describe:output_type -> switchyard.v1.DescribeResponse
-	22, // 67: switchyard.v1.FileSystemService.Stat:output_type -> switchyard.v1.StatResponse
-	24, // 68: switchyard.v1.FileSystemService.List:output_type -> switchyard.v1.ListResponse
-	26, // 69: switchyard.v1.FileSystemService.Open:output_type -> switchyard.v1.OpenResponse
-	29, // 70: switchyard.v1.FileSystemService.Create:output_type -> switchyard.v1.CreateResponse
-	31, // 71: switchyard.v1.FileSystemService.Mkdir:output_type -> switchyard.v1.MkdirResponse
-	33, // 72: switchyard.v1.FileSystemService.Remove:output_type -> switchyard.v1.RemoveResponse
-	35, // 73: switchyard.v1.FileSystemService.Rename:output_type -> switchyard.v1.RenameResponse
-	37, // 74: switchyard.v1.FileSystemService.CopyFrom:output_type -> switchyard.v1.CopyFromResponse
-	39, // 75: switchyard.v1.FileSystemService.RemoveAll:output_type -> switchyard.v1.RemoveAllResponse
-	41, // 76: switchyard.v1.FileSystemService.CanTrash:output_type -> switchyard.v1.CanTrashResponse
-	43, // 77: switchyard.v1.FileSystemService.Trash:output_type -> switchyard.v1.TrashResponse
-	45, // 78: switchyard.v1.FileSystemService.Chmod:output_type -> switchyard.v1.ChmodResponse
-	47, // 79: switchyard.v1.FileSystemService.Chown:output_type -> switchyard.v1.ChownResponse
-	49, // 80: switchyard.v1.FileSystemService.Chtimes:output_type -> switchyard.v1.ChtimesResponse
-	51, // 81: switchyard.v1.FileSystemService.Symlink:output_type -> switchyard.v1.SymlinkResponse
-	53, // 82: switchyard.v1.FileSystemService.Readlink:output_type -> switchyard.v1.ReadlinkResponse
-	55, // 83: switchyard.v1.FileSystemService.Hash:output_type -> switchyard.v1.HashResponse
-	57, // 84: switchyard.v1.FileSystemService.Usage:output_type -> switchyard.v1.UsageResponse
-	59, // 85: switchyard.v1.FileSystemService.Applies:output_type -> switchyard.v1.AppliesResponse
-	61, // 86: switchyard.v1.FileSystemService.RunAction:output_type -> switchyard.v1.RunActionResponse
-	57, // [57:87] is the sub-list for method output_type
-	27, // [27:57] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	70, // 3: switchyard.v1.SubmitRequest.spec:type_name -> switchyard.v1.JobSpec
+	71, // 4: switchyard.v1.JobsResponse.jobs:type_name -> switchyard.v1.JobState
+	71, // 5: switchyard.v1.JobResponse.job:type_name -> switchyard.v1.JobState
+	72, // 6: switchyard.v1.ControlRequest.op:type_name -> switchyard.v1.JobOp
+	73, // 7: switchyard.v1.SubscribeRequest.filter:type_name -> switchyard.v1.EventFilter
+	74, // 8: switchyard.v1.SubscribeResponse.event:type_name -> switchyard.v1.Event
+	75, // 9: switchyard.v1.AnswerPromptRequest.answer:type_name -> switchyard.v1.Answer
+	76, // 10: switchyard.v1.ListDirRequest.dir:type_name -> switchyard.v1.Location
+	77, // 11: switchyard.v1.ListDirRequest.trigger:type_name -> switchyard.v1.ListTrigger
+	78, // 12: switchyard.v1.ListDirResponse.entries:type_name -> switchyard.v1.Entry
+	68, // 13: switchyard.v1.ListDirResponse.fetched:type_name -> google.protobuf.Timestamp
+	79, // 14: switchyard.v1.DescribeResponse.info:type_name -> switchyard.v1.Info
+	80, // 15: switchyard.v1.DescribeResponse.hash_cost:type_name -> switchyard.v1.HashCost
+	81, // 16: switchyard.v1.DescribeResponse.trash_info:type_name -> switchyard.v1.TrashInfo
+	82, // 17: switchyard.v1.DescribeResponse.actions:type_name -> switchyard.v1.ActionSpec
+	78, // 18: switchyard.v1.StatResponse.entry:type_name -> switchyard.v1.Entry
+	78, // 19: switchyard.v1.ListResponse.entries:type_name -> switchyard.v1.Entry
+	64, // 20: switchyard.v1.OpenRequest.extra:type_name -> switchyard.v1.OpenRequest.ExtraEntry
+	65, // 21: switchyard.v1.OpenRequest.secrets:type_name -> switchyard.v1.OpenRequest.SecretsEntry
+	68, // 22: switchyard.v1.CreateStart.mod_time:type_name -> google.protobuf.Timestamp
+	66, // 23: switchyard.v1.CreateStart.extra:type_name -> switchyard.v1.CreateStart.ExtraEntry
+	67, // 24: switchyard.v1.CreateStart.secrets:type_name -> switchyard.v1.CreateStart.SecretsEntry
+	29, // 25: switchyard.v1.CreateRequest.start:type_name -> switchyard.v1.CreateStart
+	68, // 26: switchyard.v1.ChtimesRequest.mtime:type_name -> google.protobuf.Timestamp
+	78, // 27: switchyard.v1.AppliesRequest.selection:type_name -> switchyard.v1.Entry
+	83, // 28: switchyard.v1.RunActionRequest.request:type_name -> switchyard.v1.ActionRequest
+	84, // 29: switchyard.v1.RunActionResponse.progress:type_name -> switchyard.v1.ActionProgress
+	85, // 30: switchyard.v1.RunActionResponse.result:type_name -> switchyard.v1.ActionResult
+	1,  // 31: switchyard.v1.DaemonService.Hello:input_type -> switchyard.v1.HelloRequest
+	3,  // 32: switchyard.v1.DaemonService.Status:input_type -> switchyard.v1.StatusRequest
+	5,  // 33: switchyard.v1.DaemonService.Stop:input_type -> switchyard.v1.StopRequest
+	7,  // 34: switchyard.v1.EngineService.Submit:input_type -> switchyard.v1.SubmitRequest
+	9,  // 35: switchyard.v1.EngineService.Jobs:input_type -> switchyard.v1.JobsRequest
+	11, // 36: switchyard.v1.EngineService.Job:input_type -> switchyard.v1.JobRequest
+	13, // 37: switchyard.v1.EngineService.Control:input_type -> switchyard.v1.ControlRequest
+	15, // 38: switchyard.v1.EngineService.Subscribe:input_type -> switchyard.v1.SubscribeRequest
+	17, // 39: switchyard.v1.EngineService.AnswerPrompt:input_type -> switchyard.v1.AnswerPromptRequest
+	19, // 40: switchyard.v1.EngineService.ListDir:input_type -> switchyard.v1.ListDirRequest
+	21, // 41: switchyard.v1.FileSystemService.Describe:input_type -> switchyard.v1.DescribeRequest
+	23, // 42: switchyard.v1.FileSystemService.Stat:input_type -> switchyard.v1.StatRequest
+	25, // 43: switchyard.v1.FileSystemService.List:input_type -> switchyard.v1.ListRequest
+	27, // 44: switchyard.v1.FileSystemService.Open:input_type -> switchyard.v1.OpenRequest
+	30, // 45: switchyard.v1.FileSystemService.Create:input_type -> switchyard.v1.CreateRequest
+	32, // 46: switchyard.v1.FileSystemService.Mkdir:input_type -> switchyard.v1.MkdirRequest
+	34, // 47: switchyard.v1.FileSystemService.Remove:input_type -> switchyard.v1.RemoveRequest
+	36, // 48: switchyard.v1.FileSystemService.Rename:input_type -> switchyard.v1.RenameRequest
+	38, // 49: switchyard.v1.FileSystemService.CopyFrom:input_type -> switchyard.v1.CopyFromRequest
+	40, // 50: switchyard.v1.FileSystemService.RemoveAll:input_type -> switchyard.v1.RemoveAllRequest
+	42, // 51: switchyard.v1.FileSystemService.CanTrash:input_type -> switchyard.v1.CanTrashRequest
+	44, // 52: switchyard.v1.FileSystemService.Trash:input_type -> switchyard.v1.TrashRequest
+	46, // 53: switchyard.v1.FileSystemService.Chmod:input_type -> switchyard.v1.ChmodRequest
+	48, // 54: switchyard.v1.FileSystemService.Chown:input_type -> switchyard.v1.ChownRequest
+	50, // 55: switchyard.v1.FileSystemService.Chtimes:input_type -> switchyard.v1.ChtimesRequest
+	52, // 56: switchyard.v1.FileSystemService.Symlink:input_type -> switchyard.v1.SymlinkRequest
+	54, // 57: switchyard.v1.FileSystemService.Readlink:input_type -> switchyard.v1.ReadlinkRequest
+	56, // 58: switchyard.v1.FileSystemService.Hash:input_type -> switchyard.v1.HashRequest
+	58, // 59: switchyard.v1.FileSystemService.Usage:input_type -> switchyard.v1.UsageRequest
+	60, // 60: switchyard.v1.FileSystemService.Applies:input_type -> switchyard.v1.AppliesRequest
+	62, // 61: switchyard.v1.FileSystemService.RunAction:input_type -> switchyard.v1.RunActionRequest
+	2,  // 62: switchyard.v1.DaemonService.Hello:output_type -> switchyard.v1.HelloResponse
+	4,  // 63: switchyard.v1.DaemonService.Status:output_type -> switchyard.v1.StatusResponse
+	6,  // 64: switchyard.v1.DaemonService.Stop:output_type -> switchyard.v1.StopResponse
+	8,  // 65: switchyard.v1.EngineService.Submit:output_type -> switchyard.v1.SubmitResponse
+	10, // 66: switchyard.v1.EngineService.Jobs:output_type -> switchyard.v1.JobsResponse
+	12, // 67: switchyard.v1.EngineService.Job:output_type -> switchyard.v1.JobResponse
+	14, // 68: switchyard.v1.EngineService.Control:output_type -> switchyard.v1.ControlResponse
+	16, // 69: switchyard.v1.EngineService.Subscribe:output_type -> switchyard.v1.SubscribeResponse
+	18, // 70: switchyard.v1.EngineService.AnswerPrompt:output_type -> switchyard.v1.AnswerPromptResponse
+	20, // 71: switchyard.v1.EngineService.ListDir:output_type -> switchyard.v1.ListDirResponse
+	22, // 72: switchyard.v1.FileSystemService.Describe:output_type -> switchyard.v1.DescribeResponse
+	24, // 73: switchyard.v1.FileSystemService.Stat:output_type -> switchyard.v1.StatResponse
+	26, // 74: switchyard.v1.FileSystemService.List:output_type -> switchyard.v1.ListResponse
+	28, // 75: switchyard.v1.FileSystemService.Open:output_type -> switchyard.v1.OpenResponse
+	31, // 76: switchyard.v1.FileSystemService.Create:output_type -> switchyard.v1.CreateResponse
+	33, // 77: switchyard.v1.FileSystemService.Mkdir:output_type -> switchyard.v1.MkdirResponse
+	35, // 78: switchyard.v1.FileSystemService.Remove:output_type -> switchyard.v1.RemoveResponse
+	37, // 79: switchyard.v1.FileSystemService.Rename:output_type -> switchyard.v1.RenameResponse
+	39, // 80: switchyard.v1.FileSystemService.CopyFrom:output_type -> switchyard.v1.CopyFromResponse
+	41, // 81: switchyard.v1.FileSystemService.RemoveAll:output_type -> switchyard.v1.RemoveAllResponse
+	43, // 82: switchyard.v1.FileSystemService.CanTrash:output_type -> switchyard.v1.CanTrashResponse
+	45, // 83: switchyard.v1.FileSystemService.Trash:output_type -> switchyard.v1.TrashResponse
+	47, // 84: switchyard.v1.FileSystemService.Chmod:output_type -> switchyard.v1.ChmodResponse
+	49, // 85: switchyard.v1.FileSystemService.Chown:output_type -> switchyard.v1.ChownResponse
+	51, // 86: switchyard.v1.FileSystemService.Chtimes:output_type -> switchyard.v1.ChtimesResponse
+	53, // 87: switchyard.v1.FileSystemService.Symlink:output_type -> switchyard.v1.SymlinkResponse
+	55, // 88: switchyard.v1.FileSystemService.Readlink:output_type -> switchyard.v1.ReadlinkResponse
+	57, // 89: switchyard.v1.FileSystemService.Hash:output_type -> switchyard.v1.HashResponse
+	59, // 90: switchyard.v1.FileSystemService.Usage:output_type -> switchyard.v1.UsageResponse
+	61, // 91: switchyard.v1.FileSystemService.Applies:output_type -> switchyard.v1.AppliesResponse
+	63, // 92: switchyard.v1.FileSystemService.RunAction:output_type -> switchyard.v1.RunActionResponse
+	62, // [62:93] is the sub-list for method output_type
+	31, // [31:62] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_switchyard_v1_service_proto_init() }
@@ -3722,13 +3889,13 @@ func file_switchyard_v1_service_proto_init() {
 	file_switchyard_v1_action_proto_init()
 	file_switchyard_v1_engine_proto_init()
 	file_switchyard_v1_vfs_proto_init()
-	file_switchyard_v1_service_proto_msgTypes[27].OneofWrappers = []any{
+	file_switchyard_v1_service_proto_msgTypes[29].OneofWrappers = []any{
 		(*CreateRequest_Start)(nil),
 		(*CreateRequest_Data)(nil),
 		(*CreateRequest_Commit)(nil),
 		(*CreateRequest_Abort)(nil),
 	}
-	file_switchyard_v1_service_proto_msgTypes[60].OneofWrappers = []any{
+	file_switchyard_v1_service_proto_msgTypes[62].OneofWrappers = []any{
 		(*RunActionResponse_Progress)(nil),
 		(*RunActionResponse_Result)(nil),
 	}
@@ -3738,7 +3905,7 @@ func file_switchyard_v1_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_switchyard_v1_service_proto_rawDesc), len(file_switchyard_v1_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   65,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

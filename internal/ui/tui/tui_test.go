@@ -540,3 +540,20 @@ func TestQuitAsksWithActiveJobs(t *testing.T) {
 	h.press("f10", "enter")
 	h.tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
 }
+
+func TestPanelSummaryAge(t *testing.T) {
+	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		age  time.Duration
+		want string
+	}{
+		{30 * time.Second, "0 entries"},
+		{5 * time.Minute, "0 entries · listed 5m ago"},
+		{3 * time.Hour, "0 entries · listed 3h ago"},
+		{72 * time.Hour, "0 entries · listed 3d ago"},
+	} {
+		if got := panelSummary(core.PanelState{Listed: now.Add(-tc.age)}, now); got != tc.want {
+			t.Errorf("age %v: %q, want %q", tc.age, got, tc.want)
+		}
+	}
+}

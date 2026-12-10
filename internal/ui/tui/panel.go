@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -85,7 +86,7 @@ func (m *model) renderPanel(id, w, h int) []string {
 	side := border.Render("│")
 	lines := make([]string, 0, h)
 	title := showLoc(st.Location)
-	if st.Loading || (st.Listed.IsZero() && st.Err == nil) {
+	if st.Loading || st.Revalidating || (st.Listed.IsZero() && st.Err == nil) {
 		title += " …"
 	}
 	lines = append(lines, edge("┌", "┐", title))
@@ -131,7 +132,7 @@ func (m *model) renderPanel(id, w, h int) []string {
 		info = stError.Render(clean(st.Err.Error()))
 	}
 	lines = append(lines, side+fit(info, inner)+side)
-	lines = append(lines, edge("└", "┘", panelSummary(st)))
+	lines = append(lines, edge("└", "┘", panelSummary(st, m.opts.Now())))
 	for len(lines) < h {
 		lines = append(lines, strings.Repeat(" ", w))
 	}
@@ -194,8 +195,9 @@ func (m *model) itemInfo(it core.Item) string {
 	return s
 }
 
-// panelSummary is the bottom border's text: the selection, the filter, and free space.
-func panelSummary(st core.PanelState) string {
+// panelSummary is the bottom border's text: the selection, the filter, free space, and
+// the age of a listing over a minute old.
+func panelSummary(st core.PanelState, now time.Time) string {
 	var parts []string
 	if st.Selected > 0 {
 		parts = append(parts, fmt.Sprintf("%d selected, %s", st.Selected, humanBytes(st.SelectedSize)))
@@ -219,7 +221,22 @@ func panelSummary(st core.PanelState) string {
 		}
 		parts = append(parts, s)
 	}
+	if age := now.Sub(st.Listed); !st.Listed.IsZero() && age >= time.Minute {
+		parts = append(parts, "listed "+shortAge(age)+" ago")
+	}
 	return strings.Join(parts, " · ")
+}
+
+// shortAge formats a duration of a minute or more: "5m", "3h", "2d".
+func shortAge(d time.Duration) string {
+	switch {
+	case d < time.Hour:
+		return strconv.Itoa(int(d/time.Minute)) + "m"
+	case d < 48*time.Hour:
+		return strconv.Itoa(int(d/time.Hour)) + "h"
+	default:
+		return strconv.Itoa(int(d/(24*time.Hour))) + "d"
+	}
 }
 
 // humanBytes formats a size for messages: "999 B", "1.5 KiB".
@@ -272,6 +289,7 @@ func (m *model) panelCommand(id string) tea.Cmd {
 		return m.do(func(ctx context.Context) error { return m.sess.Forward(ctx, p) })
 	case command.PanelSwitch:
 		m.active = m.other()
+		return m.revalidate(m.active)
 	case command.PanelSelect:
 		m.sess.ToggleSelect(p)
 		m.sess.MoveCursor(p, 1)
@@ -412,7 +430,11 @@ func (m *model) mouse(msg tea.MouseMsg) tea.Cmd {
 	if p < 0 {
 		return nil
 	}
-	m.active = p
+	var cmd tea.Cmd
+	if m.active != p {
+		m.active = p
+		cmd = m.revalidate(p)
+	}
 	row := ms.Y - m.geom.rowsY
 	if row >= 0 && row < m.geom.rows {
 		i := m.tops[p] + row
@@ -420,12 +442,12 @@ func (m *model) mouse(msg tea.MouseMsg) tea.Cmd {
 			m.sess.SetCursor(p, i)
 			m.sync(p)
 			if double {
-				return m.open(p)
+				return tea.Batch(cmd, m.open(p))
 			}
 		}
 	}
 	m.sync(p)
-	return nil
+	return cmd
 }
 
 func (m *model) panelAt(x int) int {

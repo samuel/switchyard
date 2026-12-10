@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -442,11 +443,13 @@ func (a *app) report(st transfer.JobState) error {
 	return a.result(st)
 }
 
-// result prints a finished job's errors (they are in the JSON with --json) and turns its
-// state into the command's result.
+// result prints a finished job's errors by path (they are in the JSON with --json) and
+// turns its state into the command's result.
 func (a *app) result(st transfer.JobState) error {
 	noTrash, exists := false, false
-	for _, te := range st.Errors {
+	errs := slices.Clone(st.Errors)
+	slices.SortStableFunc(errs, func(x, y transfer.TaskError) int { return strings.Compare(x.Path, y.Path) })
+	for _, te := range errs {
 		if te.Skipped {
 			continue
 		}

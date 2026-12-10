@@ -1,17 +1,21 @@
 package transfer
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"samuelks.com/switchyard/internal/backend/mem"
 	"samuelks.com/switchyard/internal/secret"
 	"samuelks.com/switchyard/internal/vfs"
+	"samuelks.com/switchyard/internal/vfs/registry"
 )
 
 // memStore is a Store in memory. Freezing it acts as if the process died: job writes are
@@ -455,5 +459,126 @@ func TestResumeDownload(t *testing.T) {
 	wantTree(t, e.dst, "/d", "out.bin=payload")
 	if rn.count != 1 {
 		t.Errorf("%d renewals, want 1", rn.count)
+	}
+}
+
+// promptConns asks a question through the runner before connecting to dstSite, as a
+// backend asking for a host key or password does.
+type promptConns struct {
+	*testConns
+	r *Runner
+}
+
+func (c *promptConns) Acquire(ctx context.Context, site string) (vfs.FS, func(), error) {
+	if site == dstSite {
+		ans, err := c.r.Prompter("").Prompt(ctx, registry.Prompt{Key: "test.password", Kind: registry.PromptConfirm, Title: "Connect"})
+		if err != nil {
+			return nil, nil, fmt.Errorf("connect to %s: %w", site, err)
+		}
+		if !ans.Yes {
+			return nil, nil, fmt.Errorf("connect to %s: %w", site, vfs.ErrAuth)
+		}
+	}
+	return c.testConns.Acquire(ctx, site)
+}
+
+// A connection prompt no one answers stops the job as needing input; the prompt carries
+// the job's ID, so a client following the job can answer it.
+func TestConnectNeedsInput(t *testing.T) {
+	e := newEnv(t)
+	mkdirs(t, e.src, "/s")
+	writeFile(t, e.src, "/s/f", "x")
+	conns := &promptConns{testConns: e.conns}
+	e.opts.Store = newMemStore()
+	opts := e.opts
+	opts.Conns = conns
+	r := New(opts)
+	t.Cleanup(func() { r.Close() })
+	conns.r = r
+	id := submit(t, r, Spec{Kind: KindCopy, Sources: []vfs.Location{loc(srcSite, "/s/f")}, Dest: loc(dstSite, "/")})
+	st := waitFor(t, r, id, "needs input", func(st JobState) bool { return st.State == StateNeedsInput && st.Resumable })
+	if !strings.Contains(st.Input, "connect to") {
+		t.Errorf("input = %q", st.Input)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	events := r.Subscribe(ctx, EventFilter{Jobs: []JobID{id}, Prompts: true})
+	if err := r.Control(id, JobOp{Kind: OpResume}); err != nil {
+		t.Fatal(err)
+	}
+	for ev, err := range events {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev.Prompt != nil {
+			if ev.Prompt.Job != id {
+				t.Errorf("prompt for job %q, want %q", ev.Prompt.Job, id)
+			}
+			if err := r.AnswerPrompt(ev.Prompt.ID, registry.Answer{Yes: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if ev.Job != nil && ev.Job.State.Done() {
+			wantState(t, *ev.Job, StateCompleted)
+			break
+		}
+	}
+	wantTree(t, e.dst, "/", "f=x")
+}
+
+// A subscriber with NoJobPrompts answers prompts outside any job, and only those.
+func TestPromptsOutsideJobs(t *testing.T) {
+	e := newEnv(t)
+	mkdirs(t, e.src, "/s")
+	writeFile(t, e.src, "/s/f", "x")
+	conns := &promptConns{testConns: e.conns}
+	e.opts.Store = newMemStore()
+	e.opts.ResumeForPrompts = true
+	opts := e.opts
+	opts.Conns = conns
+	r := New(opts)
+	t.Cleanup(func() { r.Close() })
+	conns.r = r
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var seen atomic.Int32
+	ready := make(chan struct{})
+	go func() {
+		for ev, err := range r.Subscribe(ctx, EventFilter{Prompts: true, NoJobs: true, NoJobPrompts: true}) {
+			if err != nil {
+				return
+			}
+			if ev.Prompt != nil {
+				seen.Add(1)
+				if ev.Prompt.Job != "" {
+					t.Errorf("got a prompt for job %s", ev.Prompt.Job)
+				}
+				r.AnswerPrompt(ev.Prompt.ID, registry.Answer{Yes: true}) //nolint:errcheck // checked by the asker
+			}
+		}
+	}()
+	go func() {
+		for {
+			r.mu.Lock()
+			ok := r.hasPrompterLocked("")
+			r.mu.Unlock()
+			if ok {
+				close(ready)
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	<-ready
+	ans, err := r.Prompter("").Prompt(ctx, registry.Prompt{Key: "test", Kind: registry.PromptConfirm})
+	if err != nil || !ans.Yes {
+		t.Fatalf("prompt outside a job: %+v, %v", ans, err)
+	}
+	id := submit(t, r, Spec{Kind: KindCopy, Sources: []vfs.Location{loc(srcSite, "/s/f")}, Dest: loc(dstSite, "/")})
+	waitFor(t, r, id, "needs input", func(st JobState) bool { return st.State == StateNeedsInput && st.Resumable })
+	if n := seen.Load(); n != 1 {
+		t.Errorf("subscriber saw %d prompts, want 1", n)
 	}
 }

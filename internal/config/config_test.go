@@ -176,6 +176,13 @@ type = "file"
 	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o644 {
 		t.Errorf("mode not kept: %v %v", fi.Mode(), err)
 	}
+	// Removing the last section leaves no blank lines behind.
+	if err := RemoveSite(path, "docs"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "# Settings\n[delete]\ndefault = \"trash\"\n" {
+		t.Errorf("got %q, %v", got, err)
+	}
 }
 
 func TestRemoveSiteInline(t *testing.T) {

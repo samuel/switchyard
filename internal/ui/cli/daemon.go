@@ -48,6 +48,47 @@ func (a *app) daemonMode(cfg *config.Config) (string, error) {
 	return "", usagef("%s: invalid daemon mode %q (want auto, off, or required)", from, mode)
 }
 
+// answerPrompts asks on the terminal the daemon's questions that belong to no job, such
+// as a host key or password for a connection this command opens, until the command
+// ends. It returns once the daemon routes such questions here.
+func (a *app) answerPrompts(c *client.Client) {
+	if !c.HasFeature(pb.FeatureSubscribeReady) {
+		return // no way to know when the subscription is in place
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ready := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for ev, err := range c.Subscribe(ctx, engine.EventFilter{Prompts: true, NoJobs: true, NoJobPrompts: true}) {
+			if err != nil {
+				return
+			}
+			if ev.Ready {
+				close(ready)
+			}
+			if p := ev.Prompt; p != nil {
+				ans, err := termPrompter{a}.Prompt(ctx, p.Prompt)
+				if err != nil {
+					continue
+				}
+				if err := c.AnswerPrompt(ctx, p.ID, ans); err != nil {
+					slog.Debug("answering prompt", "err", err)
+				}
+			}
+		}
+	}()
+	select {
+	case <-ready:
+	case <-done:
+	case <-time.After(5 * time.Second):
+	}
+	a.prompts = func() {
+		cancel()
+		<-done
+	}
+}
+
 func (a *app) waitTimeout(cfg *config.Config) time.Duration {
 	if a.opts.waitTimeout > 0 {
 		return a.opts.waitTimeout

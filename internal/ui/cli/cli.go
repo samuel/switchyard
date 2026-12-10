@@ -21,6 +21,7 @@ import (
 	"golang.org/x/term"
 
 	"samuelks.com/switchyard/internal/backend/local"
+	"samuelks.com/switchyard/internal/backend/sftp"
 	"samuelks.com/switchyard/internal/config"
 	"samuelks.com/switchyard/internal/engine"
 	"samuelks.com/switchyard/internal/logging"
@@ -110,7 +111,7 @@ func processEnv(stdout, stderr io.Writer) *env {
 		f, ok := w.(*os.File)
 		return ok && term.IsTerminal(int(f.Fd())) //nolint:gosec // file descriptors fit in an int
 	}
-	return &env{
+	e := &env{
 		stdin:     os.Stdin,
 		stdout:    stdout,
 		stderr:    stderr,
@@ -140,13 +141,15 @@ func processEnv(stdout, stderr io.Writer) *env {
 		},
 		spawnDaemon: spawnProcess,
 		secrets:     secret.System{Getenv: os.Getenv},
-		registry: func() *registry.Registry {
-			r := registry.New()
-			r.Register("file", local.Factory)
-			return r
-		},
-		tz: time.Local,
+		tz:          time.Local,
 	}
+	e.registry = func() *registry.Registry {
+		r := registry.New()
+		r.Register("file", local.Factory)
+		r.Register("sftp", sftp.NewFactory(sftp.Options{Secrets: e.secrets, Getenv: os.Getenv}))
+		return r
+	}
+	return e
 }
 
 func runEnv(ctx context.Context, name string, args []string, e *env) int {
@@ -169,6 +172,9 @@ func runEnv(ctx context.Context, name string, args []string, e *env) int {
 		return int(code)
 	}
 	fmt.Fprintf(e.stderr, "%s: %v\n", name, err)
+	if errors.Is(err, registry.ErrNoAnswer) && !a.interactive() {
+		fmt.Fprintf(e.stderr, "Run with --interactive to answer on the terminal.\n")
+	}
 	switch {
 	case errors.As(err, new(usageError)):
 		fmt.Fprintf(e.stderr, "Run '%s --help' for usage.\n", name)
@@ -199,6 +205,7 @@ type app struct {
 	eng       engine.API     // local or rpc
 	local     *engine.Engine // the in-process engine, if used
 	rpc       *client.Client // the daemon connection, if used
+	prompts   func()         // stops answering the daemon's prompts outside jobs
 	spawnOK   bool           // the command may start the daemon
 	jobs      *jobdb.DB
 	status    statusLine
@@ -323,6 +330,9 @@ func (a *app) engine(ctx context.Context) (engine.API, error) {
 	}
 	if c != nil {
 		a.rpc, a.eng = c, c
+		if a.interactive() {
+			a.answerPrompts(c)
+		}
 		return c, nil
 	}
 	topts := a.transfer
@@ -350,6 +360,9 @@ func (a *app) engine(ctx context.Context) (engine.API, error) {
 }
 
 func (a *app) close() {
+	if a.prompts != nil {
+		a.prompts()
+	}
 	if a.local != nil {
 		if err := a.local.Close(); err != nil {
 			slog.Warn("closing engine", "err", err)

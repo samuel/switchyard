@@ -52,7 +52,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if git cat-file -e "$BASE:proto" 2>/dev/null; then
-            go run github.com/bufbuild/buf/cmd/buf@v1.76.0 breaking --against ".git#ref=$BASE"
+            base=$(mktemp -d)
+            git archive "$BASE" buf.yaml proto | tar -x -C "$base"
+            go run github.com/bufbuild/buf/cmd/buf@v1.76.0 breaking --against "$base"
           else
             echo "No schema at $BASE to compare against"
           fi

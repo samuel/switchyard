@@ -306,6 +306,12 @@ func TestSites(t *testing.T) {
 	h.run("sites", "add", "web", "sftp://deploy@example.com/var/www")
 	h.run("sites", "add", "web", "example.com")
 	h.run("sites", "add", "scratch", "mem://box", "--opt", "x=1")
+	h.record("hunter2\n", false, "sites", "add", "vault", "mem://vault", "--password")
+	if v, err := h.secrets.Get(secret.SiteRef("vault")); err != nil || v.Reveal() != "hunter2" {
+		t.Errorf("stored password: %v", err)
+	}
+	h.record("", false, "sites", "add", "empty", "mem://empty", "--password")
+	h.run("sites", "rm", "vault")
 	h.run("sites", "list")
 	h.run("--json", "sites")
 	h.run("ls", "docs:")

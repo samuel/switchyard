@@ -1661,7 +1661,9 @@ type EventFilter struct {
 	// Directories whose changes the subscriber hears about.
 	Dirs []*Location `protobuf:"bytes,3,rep,name=dirs" json:"dirs,omitempty"`
 	// Leave out job events, for a subscriber that wants only prompts or directories.
-	NoJobs        bool `protobuf:"varint,4,opt,name=no_jobs,json=noJobs" json:"no_jobs,omitempty"`
+	NoJobs bool `protobuf:"varint,4,opt,name=no_jobs,json=noJobs" json:"no_jobs,omitempty"`
+	// Answer only prompts that belong to no job (feature "subscribe-ready").
+	NoJobPrompts  bool `protobuf:"varint,5,opt,name=no_job_prompts,json=noJobPrompts" json:"no_job_prompts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1724,13 +1726,23 @@ func (x *EventFilter) GetNoJobs() bool {
 	return false
 }
 
+func (x *EventFilter) GetNoJobPrompts() bool {
+	if x != nil {
+		return x.NoJobPrompts
+	}
+	return false
+}
+
 type Event struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Job          *JobState              `protobuf:"bytes,1,opt,name=job" json:"job,omitempty"`
 	Prompt       *PromptRequest         `protobuf:"bytes,2,opt,name=prompt" json:"prompt,omitempty"`
 	PromptClosed string                 `protobuf:"bytes,3,opt,name=prompt_closed,json=promptClosed" json:"prompt_closed,omitempty"`
 	// A directory's listing changed.
-	DirChanged    *Location `protobuf:"bytes,4,opt,name=dir_changed,json=dirChanged" json:"dir_changed,omitempty"`
+	DirChanged *Location `protobuf:"bytes,4,opt,name=dir_changed,json=dirChanged" json:"dir_changed,omitempty"`
+	// The first event of every subscription (feature "subscribe-ready"): from here on, the
+	// subscriber gets every matching event and answers matching prompts.
+	Ready         bool `protobuf:"varint,5,opt,name=ready" json:"ready,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1791,6 +1803,13 @@ func (x *Event) GetDirChanged() *Location {
 		return x.DirChanged
 	}
 	return nil
+}
+
+func (x *Event) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
 }
 
 var File_switchyard_v1_engine_proto protoreflect.FileDescriptor
@@ -1914,18 +1933,20 @@ const file_switchyard_v1_engine_proto_rawDesc = "" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x16\n" +
 	"\x06secret\x18\x04 \x01(\tR\x06secret\x12 \n" +
 	"\fapply_to_all\x18\x05 \x01(\bR\n" +
-	"applyToAll\"\x81\x01\n" +
+	"applyToAll\"\xa7\x01\n" +
 	"\vEventFilter\x12\x12\n" +
 	"\x04jobs\x18\x01 \x03(\tR\x04jobs\x12\x18\n" +
 	"\aprompts\x18\x02 \x01(\bR\aprompts\x12+\n" +
 	"\x04dirs\x18\x03 \x03(\v2\x17.switchyard.v1.LocationR\x04dirs\x12\x17\n" +
-	"\ano_jobs\x18\x04 \x01(\bR\x06noJobs\"\xc7\x01\n" +
+	"\ano_jobs\x18\x04 \x01(\bR\x06noJobs\x12$\n" +
+	"\x0eno_job_prompts\x18\x05 \x01(\bR\fnoJobPrompts\"\xdd\x01\n" +
 	"\x05Event\x12)\n" +
 	"\x03job\x18\x01 \x01(\v2\x17.switchyard.v1.JobStateR\x03job\x124\n" +
 	"\x06prompt\x18\x02 \x01(\v2\x1c.switchyard.v1.PromptRequestR\x06prompt\x12#\n" +
 	"\rprompt_closed\x18\x03 \x01(\tR\fpromptClosed\x128\n" +
 	"\vdir_changed\x18\x04 \x01(\v2\x17.switchyard.v1.LocationR\n" +
-	"dirChanged*\x88\x01\n" +
+	"dirChanged\x12\x14\n" +
+	"\x05ready\x18\x05 \x01(\bR\x05ready*\x88\x01\n" +
 	"\aJobKind\x12\x18\n" +
 	"\x14JOB_KIND_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rJOB_KIND_COPY\x10\x01\x12\x11\n" +

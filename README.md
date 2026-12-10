@@ -2,8 +2,8 @@
 
 Switchyard is a multi-backend file manager in the style of Midnight Commander and Transmit,
 with a two-panel TUI and a non-interactive CLI. It is in early development: the command
-line works with local disk and runs jobs in a background daemon; SFTP and the TUI are not
-built yet.
+line works with local disk and SFTP servers and runs jobs in a background daemon; the TUI
+is not built yet.
 
 ## Goals
 
@@ -42,6 +42,8 @@ yard cp -r --detach photos backup:/2026 # leave the copy to the daemon
 yard queue attach 3                     # follow it from another terminal
 yard queue resume 3                     # finish an interrupted job
 yard sites add backup file:///Volumes/Backup
+yard sites add web sftp://deploy@example.com/var/www
+yard sites test web                     # connect and list /var/www
 ```
 
 Locations are local paths (relative to the working directory), configured sites as
@@ -63,7 +65,7 @@ Locations are local paths (relative to the working directory), configured sites 
 | `daemon [run\|start\|stop\|status]` | Manage the background daemon |
 | `actions <location>` | List a site's custom actions |
 | `action <location>... <id> [--param k=v]...` | Run a custom action |
-| `sites [list\|add\|rm\|test]` | Manage configured sites |
+| `sites [list\|add\|rm\|test]` | Manage configured sites; `test` connects and lists the base path |
 
 `cp`, `mv`, `put`, and `get` take `--on-conflict` (`ask`, `overwrite`, `skip`,
 `skip-same`, `newer`, `rename`, `continue`, or `fail`; the default is `fail`, or `ask` with
@@ -121,6 +123,29 @@ others). It is mode 0600, accepts only processes of the same user, and is recrea
 something removes it. The daemon logs to `daemon.log` in the log directory. Windows has no
 daemon; `auto` runs in-process there.
 
+### SFTP
+
+An `sftp` site connects over SSH (`sftp://[user@]host[:port][/path]`). Settings come from
+`~/.ssh/config` and `/etc/ssh/ssh_config` for the site's host, as with `ssh`: `HostName`,
+`Port`, `User`, `IdentityFile`, `IdentitiesOnly`, `IdentityAgent`, `ProxyJump`,
+`ProxyCommand`, `UserKnownHostsFile`, `GlobalKnownHostsFile`, `HostKeyAlias`,
+`StrictHostKeyChecking`, `HashKnownHosts`, `ConnectTimeout`, `ServerAliveInterval`, and
+`ServerAliveCountMax`. The site's own host, port, and user win over the file. Two site
+options add to it: `identity_file` (a key tried first) and `proxy_jump` (as `ssh -J`, or
+`none`).
+
+Authentication tries the SSH agent and key files, then keyboard-interactive, then a
+password. A password, or the passphrase of an encrypted key, comes from the keychain
+(`yard sites add --password` stores one), else it is asked. Host keys are checked against
+`known_hosts`; an unknown key is asked about and then added, and a changed key is refused
+unless accepted for the session. Questions need `--interactive` on a terminal; a job that
+can't ask waits as `needs-input` until an interactive command attaches.
+
+Server-side copy, hard-link-based exclusive renames, checksums, and fsync are used when
+the server offers the OpenSSH extensions for them. SFTP has no trash, so deleting there
+needs `--permanent` (or `--trash-fallback=permanent`). Relative locations (`web:dir`)
+resolve against the site's path, or `/` when it has none.
+
 Global flags:
 
 | Flag | Default | Meaning |
@@ -162,6 +187,13 @@ partial_suffix = ".switchyard-partial"
 [sites.docs]
 type = "file"
 path = "/Users/me/Documents"
+
+[sites.web]
+type = "sftp"
+host = "example.com"     # or a Host alias from ~/.ssh/config
+user = "deploy"
+path = "/var/www"
+options = { identity_file = "~/.ssh/deploy_ed25519" }
 ```
 
 `yard sites add` and `yard sites rm` edit the file in place and keep its comments. Site
@@ -196,6 +228,10 @@ separately. buf runs through `go run` at a pinned version. CI also checks that t
 generated code is current and runs `buf breaking` against the previous commit; change the
 protocol compatibly (new fields and messages) and bump `pb.ProtocolMajor` only for a
 breaking change.
+
+SFTP tests run against an in-process server, and against OpenSSH's `sftp-server` when it
+is installed. `SWITCHYARD_TEST_SSHD=1 go test ./internal/backend/sftp` also starts an
+unprivileged `sshd` on a loopback port.
 
 ## License
 

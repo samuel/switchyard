@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -46,7 +47,7 @@ func (a *app) sitesCmd() *cobra.Command {
 		},
 		&cobra.Command{
 			Use:   "test <name>",
-			Short: "Connect to a site and check its base path",
+			Short: "Connect to a site and list its base path",
 			Args:  exactArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				name := args[0]
@@ -69,10 +70,17 @@ func (a *app) sitesCmd() *cobra.Command {
 				if !e.IsDir() {
 					return fmt.Errorf("%s: %w", base, vfs.ErrNotDir)
 				}
-				if a.opts.json {
-					return writeJSON(a.stdout, map[string]any{"name": name, "ok": true})
+				var n int
+				for _, err := range fsys.List(cmd.Context(), base) {
+					if err != nil {
+						return fmt.Errorf("listing %s: %w", display(base), err)
+					}
+					n++
 				}
-				fmt.Fprintf(a.stdout, "%s: ok\n", name)
+				if a.opts.json {
+					return writeJSON(a.stdout, map[string]any{"name": name, "ok": true, "entries": n})
+				}
+				fmt.Fprintf(a.stdout, "%s: ok, %s holds %d %s\n", display(name), display(base), n, plural(int64(n), "entry", "entries"))
 				return nil
 			},
 		},
@@ -135,15 +143,20 @@ func (a *app) sitesList() error {
 
 func (a *app) sitesAddCmd() *cobra.Command {
 	var opts []string
+	var password bool
 	cmd := &cobra.Command{
 		Use:   "add [flags] <name> <uri>",
 		Short: "Add a site",
 		Long: `Add a site to the config file. The URI gives the backend and where to connect:
 file:///Users/me/Documents, or sftp://deploy@example.com:22/var/www. The URI's path
-is the site's base path, against which relative locations ("name:dir") resolve.`,
+is the site's base path, against which relative locations ("name:dir") resolve; without
+one it is "/".
+
+--password stores a password, or an SFTP key's passphrase, in the system keychain.
+It is read from the terminal, or as a line from standard input.`,
 		Example: "  yard sites add docs file:///Users/me/Documents",
 		Args:    exactArgs(2),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 			if err := config.CheckSiteName(name); err != nil {
 				return usageError{err}
@@ -166,8 +179,19 @@ is the site's base path, against which relative locations ("name:dir") resolve.`
 			if err != nil {
 				return err
 			}
+			var pw secret.Value
+			if password {
+				if pw, err = a.readPassword(cmd.Context(), name); err != nil {
+					return err
+				}
+			}
 			if err := config.AddSite(path, name, site); err != nil {
 				return err
+			}
+			if password {
+				if err := a.secrets.Set(secret.SiteRef(name), pw); err != nil {
+					return fmt.Errorf("storing the password (the site was added): %w", err)
+				}
 			}
 			if !a.opts.json {
 				fmt.Fprintf(a.stderr, "Added site %s to %s\n", display(name), display(path))
@@ -176,7 +200,28 @@ is the site's base path, against which relative locations ("name:dir") resolve.`
 		},
 	}
 	cmd.Flags().StringArrayVar(&opts, "opt", nil, "backend option as key=value (repeatable)")
+	cmd.Flags().BoolVar(&password, "password", false, "store a password or key passphrase in the keychain")
 	return cmd
+}
+
+// readPassword reads a site's password from the terminal, or a line from stdin.
+func (a *app) readPassword(ctx context.Context, name string) (secret.Value, error) {
+	var s string
+	var err error
+	if a.stdinTTY {
+		fmt.Fprintf(a.stderr, "Password for %s: ", display(name))
+		s, err = a.readSecret()
+		fmt.Fprintln(a.stderr)
+	} else {
+		s, err = a.readLine(ctx)
+	}
+	if err != nil {
+		return secret.Value{}, fmt.Errorf("reading the password: %w", err)
+	}
+	if s == "" {
+		return secret.Value{}, usagef("empty password")
+	}
+	return secret.New(s), nil
 }
 
 // parseSiteURI turns "scheme://[user@]host[:port][/path]" into a site.

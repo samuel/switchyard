@@ -80,6 +80,26 @@ func RemoveSite(path, name string) error {
 			continue
 		}
 		removed = true
+		// Drop the comments just above the header, which belong to it, and the blank
+		// lines separating it from what comes before; one is put back if anything
+		// follows.
+		kept := out.String()
+		comments := true
+		for kept != "" {
+			i := strings.LastIndex(strings.TrimSuffix(kept, "\n"), "\n") + 1
+			last := kept[i:]
+			if comments && isComment(last) {
+				kept = kept[:i]
+				continue
+			}
+			comments = false
+			if strings.TrimSpace(last) != "" {
+				break
+			}
+			kept = kept[:i]
+		}
+		out.Reset()
+		out.WriteString(kept)
 		// Drop the section up to the next header, keeping the comments just above it.
 		end := i + 1
 		for end < len(lines) {
@@ -91,6 +111,9 @@ func RemoveSite(path, name string) error {
 		keep := end
 		for keep > i+1 && isComment(lines[keep-1]) {
 			keep--
+		}
+		if end < len(lines) && out.Len() > 0 {
+			out.WriteString("\n")
 		}
 		for _, l := range lines[keep:end] {
 			out.WriteString(l)

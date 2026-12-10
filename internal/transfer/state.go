@@ -161,18 +161,25 @@ type Event struct {
 	Prompt       *PromptRequest // a question needs an answer
 	PromptClosed PromptID       // a prompt was answered or withdrawn
 	DirChanged   *vfs.Location  // a directory's listing changed
+	// Ready is the first event of every subscription: from here on, the subscriber gets
+	// every matching event and answers matching prompts.
+	Ready bool
 }
 
 // EventFilter selects events for a subscriber.
 type EventFilter struct {
 	Jobs []JobID // empty means every job
-	// Prompts means the subscriber answers prompts. Prompts go out only while such a
-	// subscriber exists; otherwise they fail with registry.ErrNoAnswer.
+	// Prompts means the subscriber answers prompts: those of the jobs it follows and
+	// those outside any job. Prompts go out only while such a subscriber exists;
+	// otherwise they fail with registry.ErrNoAnswer.
 	Prompts bool
 	// Dirs are directories whose changes the subscriber hears about.
 	Dirs []vfs.Location
 	// NoJobs leaves out job events.
 	NoJobs bool
+	// NoJobPrompts limits Prompts to prompts outside any job, such as a connection's
+	// host key or password prompts for a command's own listing.
+	NoJobPrompts bool
 }
 
 func (f EventFilter) matches(id JobID) bool {
@@ -180,4 +187,15 @@ func (f EventFilter) matches(id JobID) bool {
 		return true
 	}
 	return slices.Contains(f.Jobs, id)
+}
+
+// answers reports whether the subscriber answers prompts for job ("" for none).
+func (f EventFilter) answers(job JobID) bool {
+	if !f.Prompts {
+		return false
+	}
+	if f.NoJobPrompts {
+		return job == ""
+	}
+	return f.matches(job)
 }

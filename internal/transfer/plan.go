@@ -68,7 +68,11 @@ func (j *job) plan() {
 
 	j.r.mu.Lock()
 	defer j.r.mu.Unlock()
-	if err != nil && !j.canceled {
+	switch {
+	case err == nil || j.canceled:
+	case needsInput(err) && j.r.opts.Store != nil:
+		j.interruptLocked(StateNeedsInput, err.Error())
+	default:
 		j.failJobLocked(err)
 	}
 	j.listedLocked(j.root)

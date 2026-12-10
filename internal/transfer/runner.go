@@ -122,7 +122,6 @@ type Runner struct {
 	nextPrompt uint64
 	siteBusy   map[string]int
 	subs       map[*subscriber]struct{}
-	prompters  int // subscribers that answer prompts
 	prompts    map[PromptID]*pendingPrompt
 	closed     bool
 }
@@ -446,7 +445,7 @@ func (r *Runner) broadcastLocked(job JobID, ev Event) {
 	for s := range r.subs {
 		switch {
 		case !s.filter.matches(job):
-		case ev.Prompt != nil && !s.filter.Prompts:
+		case (ev.Prompt != nil || ev.PromptClosed != "") && !s.filter.answers(job):
 		case ev.Job != nil && s.filter.NoJobs:
 		case ev.DirChanged != nil && !slices.Contains(s.filter.Dirs, *ev.DirChanged):
 		default:
@@ -475,9 +474,7 @@ func (r *Runner) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Ev
 			return
 		}
 		r.subs[s] = struct{}{}
-		if filter.Prompts {
-			r.prompters++
-		}
+		s.push(Event{Ready: true})
 		for _, j := range r.jobs {
 			if filter.matches(j.id) && !filter.NoJobs {
 				st := j.snapshotLocked()
@@ -487,14 +484,14 @@ func (r *Runner) Subscribe(ctx context.Context, filter EventFilter) iter.Seq2[Ev
 		var waiting []JobID
 		if filter.Prompts {
 			for _, p := range r.prompts {
-				if filter.matches(p.req.Job) {
+				if filter.answers(p.req.Job) {
 					req := p.req
 					s.push(Event{Prompt: &req})
 				}
 			}
 			if r.opts.ResumeForPrompts {
 				for _, j := range r.jobs {
-					if j.final && j.state == StateNeedsInput && filter.matches(j.id) {
+					if j.final && j.state == StateNeedsInput && filter.answers(j.id) {
 						waiting = append(waiting, j.id)
 					}
 				}
@@ -537,9 +534,8 @@ func (r *Runner) unsubscribe(s *subscriber) {
 	}
 	delete(r.subs, s)
 	if s.filter.Prompts {
-		r.prompters--
-		if r.prompters == 0 {
-			for _, p := range r.prompts {
+		for _, p := range r.prompts {
+			if !r.hasPrompterLocked(p.req.Job) {
 				p.withdraw()
 			}
 		}
@@ -558,7 +554,8 @@ func (p *pendingPrompt) withdraw() {
 }
 
 // Prompter returns a prompter that sends prompts to subscribers answering them. Prompts
-// for a job carry its ID.
+// for a job carry its ID; with job "", prompts made with a job's context, such as a
+// connection's host key or password prompts, carry that job's ID.
 func (r *Runner) Prompter(job JobID) registry.Prompter {
 	return runnerPrompter{r: r, job: job}
 }
@@ -569,8 +566,15 @@ type runnerPrompter struct {
 }
 
 func (p runnerPrompter) Prompt(ctx context.Context, q registry.Prompt) (registry.Answer, error) {
-	return p.r.prompt(ctx, p.job, q)
+	job := p.job
+	if job == "" {
+		job, _ = ctx.Value(jobKey{}).(JobID)
+	}
+	return p.r.prompt(ctx, job, q)
 }
+
+// jobKey keys the ID of the job a context belongs to.
+type jobKey struct{}
 
 func (r *Runner) prompt(ctx context.Context, jobID JobID, q registry.Prompt) (registry.Answer, error) {
 	r.mu.Lock()
@@ -645,7 +649,7 @@ func (r *Runner) promptLocal(ctx context.Context, jobID JobID, q registry.Prompt
 
 func (r *Runner) hasPrompterLocked(job JobID) bool {
 	for s := range r.subs {
-		if s.filter.Prompts && s.filter.matches(job) {
+		if s.filter.answers(job) {
 			return true
 		}
 	}

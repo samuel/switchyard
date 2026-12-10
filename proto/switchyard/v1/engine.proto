@@ -222,6 +222,8 @@ message EventFilter {
   repeated Location dirs = 3;
   // Leave out job events, for a subscriber that wants only prompts or directories.
   bool no_jobs = 4;
+  // Answer only prompts that belong to no job (feature "subscribe-ready").
+  bool no_job_prompts = 5;
 }
 
 message Event {
@@ -230,4 +232,7 @@ message Event {
   string prompt_closed = 3;
   // A directory's listing changed.
   Location dir_changed = 4;
+  // The first event of every subscription (feature "subscribe-ready"): from here on, the
+  // subscriber gets every matching event and answers matching prompts.
+  bool ready = 5;
 }

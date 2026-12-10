@@ -186,7 +186,7 @@ func GoJobOp(op *pb.JobOp) transfer.JobOp {
 
 // FromFilter converts an event filter.
 func FromFilter(f transfer.EventFilter) *pb.EventFilter {
-	out := &pb.EventFilter{Prompts: f.Prompts, NoJobs: f.NoJobs}
+	out := &pb.EventFilter{Prompts: f.Prompts, NoJobs: f.NoJobs, NoJobPrompts: f.NoJobPrompts}
 	for _, id := range f.Jobs {
 		out.Jobs = append(out.Jobs, string(id))
 	}
@@ -198,7 +198,7 @@ func FromFilter(f transfer.EventFilter) *pb.EventFilter {
 
 // GoFilter converts an event filter.
 func GoFilter(f *pb.EventFilter) transfer.EventFilter {
-	out := transfer.EventFilter{Prompts: f.GetPrompts(), NoJobs: f.GetNoJobs()}
+	out := transfer.EventFilter{Prompts: f.GetPrompts(), NoJobs: f.GetNoJobs(), NoJobPrompts: f.GetNoJobPrompts()}
 	for _, id := range f.GetJobs() {
 		out.Jobs = append(out.Jobs, transfer.JobID(id))
 	}
@@ -210,7 +210,7 @@ func GoFilter(f *pb.EventFilter) transfer.EventFilter {
 
 // FromEvent converts an event.
 func FromEvent(ev transfer.Event) *pb.Event {
-	out := &pb.Event{PromptClosed: string(ev.PromptClosed)}
+	out := &pb.Event{PromptClosed: string(ev.PromptClosed), Ready: ev.Ready}
 	if ev.Job != nil {
 		out.Job = FromJobState(*ev.Job)
 	}
@@ -229,7 +229,7 @@ func FromEvent(ev transfer.Event) *pb.Event {
 
 // GoEvent converts an event.
 func GoEvent(ev *pb.Event) transfer.Event {
-	out := transfer.Event{PromptClosed: transfer.PromptID(ev.GetPromptClosed())}
+	out := transfer.Event{PromptClosed: transfer.PromptID(ev.GetPromptClosed()), Ready: ev.GetReady()}
 	if ev.Job != nil {
 		st := GoJobState(ev.Job)
 		out.Job = &st

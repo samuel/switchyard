@@ -6,11 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"samuelks.com/switchyard/internal/rpc/pb"
 )
 
 // daemons runs daemons the CLI spawns as goroutines of the test.
@@ -209,8 +212,8 @@ func TestDaemonCompatibility(t *testing.T) {
 		if strings.Contains(r.stderr, "warning") {
 			t.Errorf("stderr: %q", r.stderr)
 		}
-		if st := h.daemonStatus(); st.Protocol != "2.0" {
-			t.Errorf("daemon protocol %s, want 2.0", st.Protocol)
+		if st := h.daemonStatus(); st.Protocol != fmt.Sprintf("2.%d", pb.ProtocolMinor) {
+			t.Errorf("daemon protocol %s, want 2.%d", st.Protocol, pb.ProtocolMinor)
 		}
 	})
 	t.Run("older busy daemon", func(t *testing.T) {
@@ -242,8 +245,8 @@ func TestDaemonCompatibility(t *testing.T) {
 			h.latency.Store(0)
 		}()
 		h.must(h.exec(t.Context(), "", false, "--daemon=required", "--wait-timeout=20s", "cp", "m:/f", h.local("")))
-		if st := h.daemonStatus(); st.Protocol != "2.0" {
-			t.Errorf("daemon protocol %s, want 2.0", st.Protocol)
+		if st := h.daemonStatus(); st.Protocol != fmt.Sprintf("2.%d", pb.ProtocolMinor) {
+			t.Errorf("daemon protocol %s, want 2.%d", st.Protocol, pb.ProtocolMinor)
 		}
 	})
 	t.Run("newer daemon", func(t *testing.T) {

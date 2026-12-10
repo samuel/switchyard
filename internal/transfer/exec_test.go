@@ -101,9 +101,9 @@ func answerPrompts(ctx context.Context, t *testing.T, r *Runner, answer func(reg
 	}()
 	for {
 		r.mu.Lock()
-		n := r.prompters
+		ok := r.hasPrompterLocked("")
 		r.mu.Unlock()
-		if n > 0 {
+		if ok {
 			break
 		}
 		time.Sleep(time.Millisecond)

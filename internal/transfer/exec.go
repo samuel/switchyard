@@ -105,6 +105,11 @@ func (j *job) run(t *task) {
 		}
 		record(RecordSkipped, nil)
 		j.finishLocked(t, outcomeSkipped, nil)
+	case needsInput(err) && j.r.opts.Store != nil:
+		// A connection asked something no one could answer: wait for someone who can.
+		j.rollbackBytes(t)
+		j.interruptLocked(StateNeedsInput, err.Error())
+		j.finishLocked(t, outcomeCanceled, nil)
 	case retryable(err) && t.attempts <= j.r.opts.MaxRetries:
 		j.rollbackBytes(t)
 		t.state = taskDelayed
@@ -896,6 +901,12 @@ func (j *job) ask(ctx context.Context, q registry.Prompt) (registry.Answer, erro
 		j.r.mu.Unlock()
 	}
 	return ans, nil
+}
+
+// needsInput reports whether err came from a prompt no one could answer, outside the
+// prompts the job asks itself (which stop the job in ask).
+func needsInput(err error) bool {
+	return errors.Is(err, registry.ErrNoAnswer)
 }
 
 // retryable reports whether err is worth retrying.

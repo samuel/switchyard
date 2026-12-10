@@ -201,7 +201,7 @@ type job struct {
 }
 
 func newJob(r *Runner, id JobID, seq uint64, spec Spec) *job {
-	ctx, cancel := context.WithCancelCause(r.ctx)
+	ctx, cancel := context.WithCancelCause(context.WithValue(r.ctx, jobKey{}, id))
 	j := &job{
 		r:        r,
 		id:       id,
